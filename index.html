@@ -1,0 +1,1497 @@
+<!doctype html>
+<html lang="my">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>CGM Games</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      :root {
+        --bg: #070b07;
+        --panel: #101a10;
+        --border: #223322;
+        --text: #e8f5e8;
+        --muted: #9db89d;
+        --accent: #b6ff5e;
+        --btn: #1d330f;
+        --btn-border: #3d6b1e;
+        --btn-text: #d8ffb0;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Noto Sans Myanmar", "Myanmar Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+        overscroll-behavior: none;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: background 0.35s ease, color 0.35s ease;
+      }
+      .screen:not(.active) { display: none !important; }
+      #gameScreen {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: calc(6px + env(safe-area-inset-top, 0px)) 4px
+          max(6px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+
+      /* Slim top bar: animated CGM Games logo + score/controls */
+      .topbar { flex: none; width: min(640px, 100%); }
+      .brand-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        line-height: 1;
+      }
+      .logo {
+        margin: 0;
+        font-family: "Arial Black", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: clamp(30px, 8.6vw, 40px);
+        font-weight: 900;
+        font-style: italic;
+        letter-spacing: 0.02em;
+        background: linear-gradient(90deg,
+          #a6ff4d, #38e1ff, #7c6cff, #ff3d77, #ffb347, #a6ff4d);
+        background-size: 300% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+        filter: drop-shadow(0 2px 10px rgba(56, 225, 255, 0.35));
+        animation: logo-flow 6s linear infinite;
+      }
+      @keyframes logo-flow {
+        0% { background-position: 0% 50%; }
+        100% { background-position: 300% 50%; }
+      }
+      .game-title {
+        margin: 0;
+        padding: 6px 9px 6px 13px;
+        border: 1.5px solid var(--accent);
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.34em;
+        color: var(--accent);
+        transition: border-color 0.35s ease, color 0.35s ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .logo { animation: none; }
+      }
+      .hud-row { display: flex; gap: 6px; margin-top: 7px; align-items: stretch; }
+      .stats {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        transition: background 0.35s ease, border-color 0.35s ease;
+      }
+      .stat { flex: 1; min-width: 0; text-align: center; padding: 4px 2px 5px; line-height: 1.15; }
+      .stat + .stat { border-left: 1px solid var(--border); }
+      .stat .label { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
+      .stat .value {
+        display: block;
+        font-size: 17px;
+        font-weight: 800;
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+      }
+      .icon-row { display: flex; gap: 6px; flex: none; }
+      .icon-btn {
+        width: 42px;
+        min-height: 42px;
+        border: 1px solid var(--btn-border);
+        border-radius: 12px;
+        background: var(--btn);
+        color: var(--btn-text);
+        font: inherit;
+        font-size: 18px;
+        font-weight: 800;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.35s ease, border-color 0.35s ease, color 0.35s ease, opacity 0.2s ease;
+      }
+      .icon-btn:active { filter: brightness(1.35); }
+      #soundBtn[aria-pressed="false"] { opacity: 0.4; }
+      #pauseBtn[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+      /* Board fills whatever space is left: edge-to-edge on phones,
+         square and fully visible at any height. */
+      .board-area {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        display: grid;
+        place-items: center;
+        container-type: size;
+      }
+      .board-wrap {
+        width: min(640px, calc(100vw - 8px), calc(100dvh - 290px));
+        aspect-ratio: 1 / 1;
+      }
+      @supports (width: 1cqw) {
+        .board-wrap { width: min(640px, 100cqw, 100cqh); }
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #000;
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        touch-action: none;
+        transition: border-color 0.35s ease;
+      }
+
+      .status {
+        flex: none;
+        width: min(640px, 100%);
+        margin: 0;
+        min-height: 20px;
+        font-size: 13.5px;
+        line-height: 1.45;
+        color: var(--text);
+        opacity: 0.88;
+        text-align: center;
+      }
+      .status.over { color: #ff8a80; font-weight: 700; opacity: 1; }
+      .status.good { color: var(--accent); font-weight: 700; opacity: 1; }
+
+      /* Compact D-pad, theme picker tucked into the spare corner */
+      .bottombar {
+        flex: none;
+        width: min(640px, 100%);
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 66px);
+        grid-template-rows: repeat(3, 48px);
+        gap: 6px;
+        touch-action: none;
+      }
+      .dpad button {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--panel);
+        color: var(--accent);
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+        touch-action: none;
+        padding: 0;
+        transition: background 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+      }
+      .dpad button:active { background: var(--btn); }
+      .dpad .up    { grid-area: 1 / 2; }
+      .dpad .left  { grid-area: 2 / 1; }
+      .dpad .right { grid-area: 2 / 3; }
+      .dpad .down  { grid-area: 3 / 2; }
+      .dpad .mid {
+        grid-area: 2 / 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--muted);
+        opacity: 0.6;
+        font-size: 16px;
+      }
+      .theme-picker {
+        position: absolute;
+        left: 2px;
+        bottom: 2px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+      .theme-label { font-size: 11px; color: var(--muted); }
+      .swatches { display: grid; grid-template-columns: repeat(2, 26px); gap: 6px; }
+      .swatch {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        padding: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .swatch.active {
+        border-color: var(--text);
+        box-shadow: 0 0 0 2px var(--bg), 0 0 10px var(--accent);
+      }
+      .hint {
+        display: none;
+        position: absolute;
+        right: 2px;
+        bottom: 6px;
+        width: 110px;
+        margin: 0;
+        font-size: 11.5px;
+        line-height: 1.55;
+        color: var(--muted);
+        text-align: center;
+      }
+      @media (min-width: 700px) and (min-height: 700px) {
+        .logo { font-size: 44px; }
+        .dpad { grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(3, 52px); }
+        .icon-btn { width: 46px; min-height: 46px; }
+        .hint { display: block; }
+      }
+      @media (max-height: 680px) and (orientation: portrait) {
+        #gameScreen { gap: 5px; }
+        .logo { font-size: 28px; }
+        .game-title { font-size: 12px; padding: 5px 8px 5px 11px; }
+        .hud-row { margin-top: 5px; }
+        .stat { padding: 3px 2px 4px; }
+        .stat .value { font-size: 15px; }
+        .icon-btn { width: 38px; min-height: 38px; font-size: 16px; }
+        .status { min-height: 18px; font-size: 12.5px; }
+        .dpad { grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 44px); }
+      }
+      /* Landscape phones: board on the left at full height, controls beside it */
+      @media (orientation: landscape) and (max-height: 540px) {
+        #gameScreen {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 252px;
+          grid-template-rows: auto auto 1fr;
+          grid-template-areas: "board top" "board status" "board bottom";
+          align-items: center;
+          gap: 6px 10px;
+        }
+        .topbar { grid-area: top; width: 100%; }
+        .board-area { grid-area: board; height: 100%; }
+        .status { grid-area: status; width: 100%; }
+        .bottombar {
+          grid-area: bottom;
+          width: 100%;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+        }
+        .logo { font-size: 27px; }
+        .game-title { font-size: 11px; padding: 4px 7px 4px 10px; }
+        .hud-row { flex-direction: column; }
+        .icon-btn { flex: 1; width: auto; min-height: 38px; }
+        .theme-picker { position: static; flex-direction: row; }
+        .swatches { display: flex; }
+        .dpad { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 42px); }
+        .hint { display: none; }
+      }
+
+      /* ---------- CGM Games home: logo, categories, game cards ---------- */
+      #homeScreen {
+        height: 100dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        background:
+          radial-gradient(600px 300px at 12% -5%, rgba(56, 225, 255, 0.15), transparent 60%),
+          radial-gradient(600px 320px at 88% 0%, rgba(255, 61, 119, 0.13), transparent 60%),
+          radial-gradient(720px 420px at 50% 112%, rgba(166, 255, 77, 0.10), transparent 60%),
+          var(--bg);
+        transition: background 0.35s ease;
+      }
+      .home-inner {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: calc(30px + env(safe-area-inset-top, 0px)) 16px
+          calc(30px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .home-logo { font-size: clamp(46px, 13.5vw, 78px); text-align: center; }
+      .home-tagline {
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 15px;
+        text-align: center;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+        margin: 24px 0 18px;
+      }
+      .chip {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 9px 16px;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+      }
+      .chip .count { color: var(--muted); font-weight: 600; font-size: 12px; margin-left: 5px; }
+      .chip.active {
+        background: var(--btn);
+        border-color: var(--accent);
+        color: var(--btn-text);
+        box-shadow: 0 0 0 1px var(--accent), 0 0 16px rgba(140, 255, 80, 0.18);
+      }
+      .chip.active .count { color: var(--accent); }
+      .game-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(158px, 224px));
+        justify-content: center;
+        gap: 14px;
+        width: 100%;
+      }
+      .game-card {
+        text-align: left;
+        padding: 0;
+        overflow: hidden;
+        border-radius: 18px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: border-color 0.25s ease, filter 0.15s ease;
+      }
+      .game-card:active { filter: brightness(1.25); }
+      .card-art { aspect-ratio: 4 / 3; display: grid; place-items: center; }
+      .card-art svg { width: 84%; height: auto; display: block; }
+      .card-body { padding: 12px 14px 14px; }
+      .card-title { font-size: 19px; font-weight: 800; line-height: 1.25; }
+      .card-desc {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.55;
+        margin: 5px 0 11px;
+      }
+      .card-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .play-pill {
+        flex: none;
+        background: var(--btn);
+        border: 1px solid var(--btn-border);
+        color: var(--btn-text);
+        border-radius: 999px;
+        padding: 5px 13px;
+        font-weight: 800;
+        font-size: 13px;
+      }
+      .coming-card {
+        border: 1.5px dashed var(--border);
+        border-radius: 18px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        color: var(--muted);
+        min-height: 216px;
+        padding: 18px;
+        text-align: center;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .coming-card .plus { font-size: 34px; line-height: 1; color: var(--accent); font-weight: 800; }
+      .coming-card .soon { font-weight: 800; color: var(--text); font-size: 16px; }
+      .empty-state {
+        grid-column: 1 / -1;
+        text-align: center;
+        color: var(--muted);
+        padding: 46px 18px;
+        border: 1.5px dashed var(--border);
+        border-radius: 18px;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .empty-state .big { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+      .home-foot { margin: 24px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+
+      /* Back-to-home button inside the game top bar */
+      .brand-row { position: relative; }
+      .back-btn {
+        position: absolute;
+        left: 2px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        border: 1px solid var(--btn-border);
+        background: var(--btn);
+        color: var(--btn-text);
+        font: inherit;
+        font-size: 19px;
+        font-weight: 800;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .back-btn:active { filter: brightness(1.35); }
+    </style>
+  </head>
+  <body>
+    <!-- CGM Games home: categories + game cards (rendered from the
+         CATEGORIES / GAMES lists in the script below) -->
+    <section id="homeScreen" class="screen active" aria-label="CGM Games ပင်မစာမျက်နှာ">
+      <div class="home-inner">
+        <h1 class="logo home-logo">CGM Games</h1>
+        <p class="home-tagline">ဆော့ချင်တဲ့ game ကို ရွေးပြီး ဆော့လိုက်ပါ</p>
+        <nav class="chips" id="categoryChips" aria-label="Game အမျိုးအစားများ"></nav>
+        <div class="game-grid" id="gameGrid"></div>
+        <p class="home-foot">နောက် game အသစ်တွေ ဒီမှာပဲ ထပ်ထည့်ပေးသွားမယ်</p>
+      </div>
+    </section>
+
+    <main id="gameScreen" class="screen">
+      <header class="topbar">
+        <div class="brand-row">
+          <button id="backBtn" class="back-btn" type="button"
+            aria-label="ပင်မစာမျက်နှာသို့ ပြန်မယ် · Back to CGM Games home"
+            title="ပင်မစာမျက်နှာ · Home">←</button>
+          <p class="logo">CGM Games</p>
+          <p class="game-title">SNAKE</p>
+        </div>
+        <div class="hud-row">
+          <div class="stats">
+            <div class="stat">
+              <span class="label">အမှတ်</span>
+              <span class="value" id="scoreVal">0</span>
+            </div>
+            <div class="stat">
+              <span class="label">အကောင်းဆုံး</span>
+              <span class="value" id="bestVal">0</span>
+            </div>
+            <div class="stat">
+              <span class="label">အဆင့်</span>
+              <span class="value" id="levelVal">1</span>
+            </div>
+          </div>
+          <div class="icon-row">
+            <button id="pauseBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="ရပ်မယ် · Pause" title="ရပ်မယ် · Pause">❚❚</button>
+            <button id="restartBtn" class="icon-btn" type="button" aria-label="ပြန်စမယ် · Restart" title="ပြန်စမယ် · Restart">↻</button>
+            <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="အသံ ပိတ်မယ် · Sound off" title="အသံ ပိတ်မယ် · Sound off">♪</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="board-area">
+        <div class="board-wrap">
+          <canvas id="board" width="900" height="900" role="img"
+            aria-label="Snake game board. Swipe or use the arrow buttons to steer the snake to the food, grab the golden bonus before it vanishes, and avoid walls, obstacles, and your own body."></canvas>
+        </div>
+      </div>
+
+      <p class="status" id="status" aria-live="polite">စတင်ရန် မြှားတစ်ခု နှိပ်ပါ</p>
+
+      <div class="bottombar">
+        <div class="theme-picker">
+          <span class="theme-label">အရောင်</span>
+          <div class="swatches">
+            <button type="button" class="swatch" data-theme="lime"   aria-label="အစိမ်းရောင် theme"  style="background:linear-gradient(135deg,#a6ff4d,#15803d)"></button>
+            <button type="button" class="swatch" data-theme="ocean"  aria-label="အပြာရောင် theme"   style="background:linear-gradient(135deg,#38e1ff,#1d4ed8)"></button>
+            <button type="button" class="swatch" data-theme="sunset" aria-label="လိမ္မော်ရောင် theme" style="background:linear-gradient(135deg,#ffb347,#ff3d77)"></button>
+            <button type="button" class="swatch" data-theme="grape"  aria-label="ခရမ်းရောင် theme"  style="background:linear-gradient(135deg,#c792ff,#6d28d9)"></button>
+          </div>
+        </div>
+
+        <div class="dpad" aria-label="Direction buttons">
+          <button type="button" class="up"    data-dir="0,20"   aria-label="အပေါ် · Up">▲</button>
+          <button type="button" class="left"  data-dir="-20,0"  aria-label="ဘယ် · Left">◀</button>
+          <div class="mid" aria-hidden="true">●</div>
+          <button type="button" class="right" data-dir="20,0"   aria-label="ညာ · Right">▶</button>
+          <button type="button" class="down"  data-dir="0,-20"  aria-label="အောက် · Down">▼</button>
+        </div>
+
+        <p class="hint">Swipe လုပ်ပါ · မြှားခလုတ် နှိပ်ပါ · Keyboard မြှား/WASD · Space = ရပ်/ဆက်</p>
+      </div>
+    </main>
+
+    <script>
+      "use strict";
+      // Upgraded Snake: smooth interpolated movement, glow, particles,
+      // themes, levels + obstacles, timed bonus food, pause, persistent
+      // best score, sound effects and vibration. Core rules unchanged
+      // from the Python turtle original: 600x600 board, 20px steps,
+      // centre origin, +y up, +10 per food, wall/body = game over,
+      // speed = max(60, 200 - score) ms per step.
+
+      var canvas = document.getElementById("board");
+      var ctx = canvas.getContext("2d");
+      ctx.scale(1.5, 1.5); // 900px backing store, 600 logical units
+
+      var scoreVal = document.getElementById("scoreVal");
+      var bestVal = document.getElementById("bestVal");
+      var levelVal = document.getElementById("levelVal");
+      var statusEl = document.getElementById("status");
+      var pauseBtn = document.getElementById("pauseBtn");
+      var soundBtn = document.getElementById("soundBtn");
+
+      var reducedMotion = window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---------------- Themes ---------------- */
+      var THEMES = {
+        lime: {
+          bg: "#070b07", panel: "#101a10", border: "#223322", text: "#e8f5e8",
+          muted: "#9db89d", accent: "#b6ff5e", btn: "#1d330f", btnBorder: "#3d6b1e",
+          btnText: "#d8ffb0", board: "#000000", grid: "#152415",
+          head: "#a6ff4d", body: "#22c55e", tail: "#14532d", glow: "rgba(140,255,80,0.55)",
+          food: "#ff3b30", bonus: "#ffd60a", obstacle: "#475569", obstacleEdge: "#94a3b8"
+        },
+        ocean: {
+          bg: "#04121e", panel: "#0a2233", border: "#16405c", text: "#e3f4ff",
+          muted: "#8fb8cc", accent: "#38e1ff", btn: "#0b3049", btnBorder: "#1e6f96",
+          btnText: "#c9f2ff", board: "#02101c", grid: "#0c2a3f",
+          head: "#67e8f9", body: "#0ea5e9", tail: "#1e3a8a", glow: "rgba(56,225,255,0.55)",
+          food: "#ff5e7a", bonus: "#ffd60a", obstacle: "#8a6d3b", obstacleEdge: "#d6b25e"
+        },
+        sunset: {
+          bg: "#1a0b12", panel: "#2b1220", border: "#4c2236", text: "#ffeef2",
+          muted: "#d8a7b4", accent: "#ffb347", btn: "#471c2b", btnBorder: "#96502e",
+          btnText: "#ffe3c2", board: "#14060d", grid: "#33131f",
+          head: "#ffb347", body: "#ff6a3d", tail: "#9d174d", glow: "rgba(255,140,60,0.55)",
+          food: "#ffe95e", bonus: "#7CFC9A", obstacle: "#3d5a80", obstacleEdge: "#7ea6cf"
+        },
+        grape: {
+          bg: "#12081f", panel: "#1f1038", border: "#3a2260", text: "#f1eaff",
+          muted: "#b3a1d9", accent: "#c792ff", btn: "#2e1a52", btnBorder: "#6d28d9",
+          btnText: "#e6d4ff", board: "#0d0518", grid: "#241040",
+          head: "#d8b4fe", body: "#a855f7", tail: "#4c1d95", glow: "rgba(180,120,255,0.55)",
+          food: "#ffd93d", bonus: "#4ade80", obstacle: "#1f6f5c", obstacleEdge: "#3fae90"
+        }
+      };
+      var themeKey = "lime";
+      var theme = THEMES.lime;
+
+      /* ---------------- Persistent prefs (best / theme / sound) ---------------- */
+      var best = 0;
+      var soundOn = true;
+      function loadPrefs() {
+        try {
+          var raw = window.localStorage.getItem("snake-game-prefs");
+          if (!raw) return;
+          var p = JSON.parse(raw);
+          if (typeof p.best === "number" && p.best >= 0) best = p.best;
+          if (p.theme && THEMES[p.theme]) themeKey = p.theme;
+          if (typeof p.sound === "boolean") soundOn = p.sound;
+        } catch (e) { /* storage unavailable: play without persistence */ }
+      }
+      function savePrefs() {
+        try {
+          window.localStorage.setItem("snake-game-prefs", JSON.stringify({
+            best: best, theme: themeKey, sound: soundOn
+          }));
+        } catch (e) { /* ignore */ }
+      }
+
+      function applyTheme(key) {
+        if (!THEMES[key]) key = "lime";
+        themeKey = key;
+        theme = THEMES[key];
+        var r = document.documentElement.style;
+        r.setProperty("--bg", theme.bg);
+        r.setProperty("--panel", theme.panel);
+        r.setProperty("--border", theme.border);
+        r.setProperty("--text", theme.text);
+        r.setProperty("--muted", theme.muted);
+        r.setProperty("--accent", theme.accent);
+        r.setProperty("--btn", theme.btn);
+        r.setProperty("--btn-border", theme.btnBorder);
+        r.setProperty("--btn-text", theme.btnText);
+        document.querySelectorAll(".swatch").forEach(function (s) {
+          var on = s.getAttribute("data-theme") === key;
+          s.classList.toggle("active", on);
+          s.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        // Keep the Telegram chrome in step with the theme when in the Mini App.
+        try {
+          if (typeof tg !== "undefined" && tg) {
+            if (tg.setHeaderColor) tg.setHeaderColor(theme.bg);
+            if (tg.setBackgroundColor) tg.setBackgroundColor(theme.bg);
+          }
+        } catch (e) { /* not in Telegram */ }
+        savePrefs();
+      }
+
+      /* ---------------- Sound + vibration ---------------- */
+      var audioCtx = null;
+      function ensureAudio() {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+        } catch (e) { /* no audio */ }
+      }
+      function tone(freq, dur, type, vol, delay, slideTo) {
+        if (!audioCtx) return;
+        var t0 = audioCtx.currentTime + (delay || 0);
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, t0);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+        gain.gain.setValueAtTime(vol || 0.12, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t0); osc.stop(t0 + dur + 0.02);
+      }
+      function sfx(name) {
+        if (!soundOn) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        if (name === "eat") { tone(660, 0.09, "sine", 0.14, 0, 990); }
+        else if (name === "bonus") {
+          tone(880, 0.1, "triangle", 0.15, 0);
+          tone(1174, 0.1, "triangle", 0.15, 0.08);
+          tone(1568, 0.16, "triangle", 0.15, 0.16);
+        } else if (name === "level") {
+          tone(523, 0.11, "triangle", 0.14, 0);
+          tone(659, 0.11, "triangle", 0.14, 0.09);
+          tone(784, 0.18, "triangle", 0.14, 0.18);
+        } else if (name === "over") {
+          tone(392, 0.16, "sawtooth", 0.07, 0);
+          tone(330, 0.16, "sawtooth", 0.07, 0.14);
+          tone(262, 0.16, "sawtooth", 0.07, 0.28);
+          tone(196, 0.3, "sawtooth", 0.07, 0.42);
+        } else if (name === "click") { tone(440, 0.05, "sine", 0.08, 0); }
+        else if (name === "spawn") { tone(1046, 0.09, "sine", 0.1, 0, 1568); }
+      }
+      function buzz(pattern) {
+        try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+      }
+
+      /* ---------------- Game state ---------------- */
+      var snake, prevSnake;   // [{x,y}, ...] head first (turtle coords)
+      var food;               // {x,y}
+      var bonus;              // null or {x,y,remaining,total}
+      var obstacles;          // [{x,y}, ...]
+      var dx, dy;             // current direction (0,0 = not started)
+      var queue;              // pending turns, applied one per step
+      var score, foods, level;
+      var started, paused, over;
+      var particles, floaters;
+      var acc = 0, lastTs = 0;
+
+      var PLAYING_MSG = "အစာစားရင် +10 မှတ် · အဆင့်တက်ရင် အတားအဆီး ပေါ်လာမယ်";
+      var statusTimer = null;
+      function setStatus(msg, cls, revertMs) {
+        statusEl.textContent = msg;
+        statusEl.className = "status" + (cls ? " " + cls : "");
+        clearTimeout(statusTimer);
+        if (revertMs) {
+          statusTimer = setTimeout(function () {
+            if (!over && !paused && started) {
+              statusEl.textContent = PLAYING_MSG;
+              statusEl.className = "status";
+            }
+          }, revertMs);
+        }
+      }
+
+      function randint(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+      function copySnake() {
+        return snake.map(function (s) { return { x: s.x, y: s.y }; });
+      }
+      function onSnake(x, y) {
+        return snake.some(function (s) { return s.x === x && s.y === y; });
+      }
+      function onObstacle(x, y) {
+        return obstacles.some(function (o) { return o.x === x && o.y === y; });
+      }
+      // A cell is free only if nothing else is on it: snake, food,
+      // bonus and obstacles never overlap each other.
+      function cellFree(x, y) {
+        if (onSnake(x, y) || onObstacle(x, y)) return false;
+        if (food && food.x === x && food.y === y) return false;
+        if (bonus && bonus.x === x && bonus.y === y) return false;
+        return true;
+      }
+      // Random free cell in the original spawn range; minHeadDist keeps
+      // new obstacles from appearing right in front of the snake.
+      function randomFreeCell(minHeadDist) {
+        var i, x, y;
+        for (i = 0; i < 300; i++) {
+          x = randint(-14, 14) * 20;
+          y = randint(-14, 11) * 20;
+          if (!cellFree(x, y)) continue;
+          if (minHeadDist) {
+            var d = Math.abs(x - snake[0].x) + Math.abs(y - snake[0].y);
+            if (d < minHeadDist * 20) continue;
+          }
+          return { x: x, y: y };
+        }
+        for (var gx = -14; gx <= 14; gx++) {
+          for (var gy = -14; gy <= 11; gy++) {
+            if (cellFree(gx * 20, gy * 20)) return { x: gx * 20, y: gy * 20 };
+          }
+        }
+        return null;
+      }
+
+      function spawnFood() {
+        var cell = randomFreeCell(0);
+        if (!cell) return false;
+        food = cell;
+        return true;
+      }
+      function spawnBonus() {
+        var cell = randomFreeCell(2);
+        if (!cell) return;
+        bonus = { x: cell.x, y: cell.y, remaining: 6000, total: 6000 };
+        setStatus("⭐ Bonus အစာ ပေါ်လာပြီ — ၆ စက္ကန့်အတွင်း စားရင် +50 မှတ်", "good", 6000);
+        sfx("spawn");
+        burst(cell.x, cell.y, theme.bonus, 12);
+      }
+      function addObstacles(n) {
+        for (var i = 0; i < n && obstacles.length < 21; i++) {
+          var cell = randomFreeCell(4);
+          if (cell) obstacles.push(cell);
+        }
+      }
+
+      function reset() {
+        snake = [{ x: 0, y: 0 }];
+        prevSnake = copySnake();
+        food = { x: 0, y: 100 };
+        bonus = null;
+        obstacles = [];
+        dx = 0; dy = 0;
+        queue = [];
+        score = 0; foods = 0; level = 1;
+        started = false; paused = false; over = false;
+        particles = []; floaters = [];
+        acc = 0;
+        updatePauseBtn();
+        setStatus("စတင်ရန် မြှားတစ်ခု နှိပ်ပါ");
+        updateHud();
+      }
+
+      function updateHud() {
+        scoreVal.textContent = score;
+        bestVal.textContent = best;
+        levelVal.textContent = level;
+      }
+      function updatePauseBtn() {
+        pauseBtn.textContent = paused ? "▶" : "❚❚";
+        pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
+        var label = paused ? "ဆက်ဆော့မယ် · Resume" : "ရပ်မယ် · Pause";
+        pauseBtn.setAttribute("aria-label", label);
+        pauseBtn.title = label;
+      }
+      function updateSoundBtn() {
+        soundBtn.textContent = "♪";
+        soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        var label = soundOn ? "အသံ ပိတ်မယ် · Sound off" : "အသံ ဖွင့်မယ် · Sound on";
+        soundBtn.setAttribute("aria-label", label);
+        soundBtn.title = label;
+      }
+
+      // No reversing into the body (checked against the last queued turn,
+      // so two fast taps in one step can't sneak a reverse through).
+      function turn(x, y) {
+        if (over || paused) return;
+        var last = queue.length ? queue[queue.length - 1] : { x: dx, y: dy };
+        if (x === last.x && y === last.y) return;
+        if (snake.length > 1 && x === -last.x && y === -last.y) return;
+        if (queue.length < 3) queue.push({ x: x, y: y });
+        if (!started) {
+          started = true;
+          ensureAudio();
+          setStatus(PLAYING_MSG);
+        }
+      }
+
+      function currentDelay() {
+        // Speed up: slow at first, faster as score grows (original rule).
+        return Math.max(60, 200 - score);
+      }
+
+      function gameOver(reason) {
+        over = true;
+        acc = 0;
+        prevSnake = copySnake();
+        if (score > best) { best = score; savePrefs(); }
+        updateHud();
+        setStatus(reason + " — နောက်ဆုံးအမှတ် " + score + " · ပြန်စရန် ↻ နှိပ်ပါ", "over");
+        sfx("over");
+        buzz([120, 60, 200]);
+        burst(snake[0].x, snake[0].y, theme.food, 26);
+      }
+
+      function levelUpCheck() {
+        var newLevel = 1 + Math.floor(foods / 5);
+        if (newLevel <= level) return;
+        level = newLevel;
+        addObstacles(3);
+        updateHud();
+        setStatus("🎉 အဆင့် " + level + " တက်ပြီ — အတားအဆီး အသစ် ပေါ်လာပြီ", "good", 3500);
+        sfx("level");
+        buzz([40, 40, 40]);
+        burst(snake[0].x, snake[0].y, theme.accent, 24);
+      }
+
+      function tick() {
+        if (over || paused) return;
+        if (queue.length) {
+          var next = queue.shift();
+          dx = next.x; dy = next.y;
+        }
+        if (dx === 0 && dy === 0) return;
+
+        var head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+        // Hit wall = game over
+        if (Math.abs(head.x) > 290 || Math.abs(head.y) > 290) {
+          gameOver("နံရံနဲ့ တိုက်မိပြီ");
+          return;
+        }
+        // Hit obstacle = game over
+        if (onObstacle(head.x, head.y)) {
+          gameOver("အတားအဆီးနဲ့ တိုက်မိပြီ");
+          return;
+        }
+
+        var eating = head.x === food.x && head.y === food.y;
+        var bonusEating = !!bonus && head.x === bonus.x && head.y === bonus.y;
+        var growing = eating || bonusEating;
+
+        // Hit body = game over (the tail cell frees up unless growing)
+        var body = growing ? snake : snake.slice(0, -1);
+        var hit = body.some(function (s) { return s.x === head.x && s.y === head.y; });
+        if (hit) {
+          gameOver("ကိုယ်ထည်နဲ့ တိုက်မိပြီ");
+          return;
+        }
+
+        prevSnake = copySnake();
+        snake.unshift(head);
+        if (!growing) snake.pop();
+
+        if (eating) {
+          score += 10;
+          foods += 1;
+          burst(food.x, food.y, theme.food, 18);
+          floaters.push({ x: food.x, y: food.y, text: "+10", color: theme.food, age: 0 });
+          sfx("eat");
+          buzz(15);
+          if (!spawnFood()) { updateHud(); gameOver("ဘုတ်အပြည့် နိုင်ပြီ!"); return; }
+          levelUpCheck();
+          if (foods % 4 === 0 && !bonus) spawnBonus();
+        }
+        if (bonusEating) {
+          score += 50;
+          burst(bonus.x, bonus.y, theme.bonus, 30);
+          floaters.push({ x: bonus.x, y: bonus.y, text: "+50", color: theme.bonus, age: 0 });
+          bonus = null;
+          sfx("bonus");
+          buzz([30, 40, 30]);
+          setStatus("⭐ Bonus ရပြီ +50 မှတ်", "good", 2500);
+        }
+        if (score > best) { best = score; savePrefs(); }
+        updateHud();
+      }
+
+      /* ---------------- Particles + floating score text ---------------- */
+      function burst(x, y, color, n) {
+        if (reducedMotion) return;
+        for (var i = 0; i < n && particles.length < 320; i++) {
+          var a = Math.random() * Math.PI * 2;
+          var sp = 0.6 + Math.random() * 2.6;
+          particles.push({
+            x: x, y: y,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            life: 420 + Math.random() * 420, age: 0,
+            size: 2 + Math.random() * 3.5,
+            color: Math.random() < 0.25 ? "#ffffff" : color
+          });
+        }
+      }
+      function updateEffects(dt) {
+        var f = dt / 16.7;
+        particles = particles.filter(function (p) {
+          p.age += dt;
+          p.x += p.vx * f;
+          p.y += p.vy * f;
+          p.vx *= Math.pow(0.94, f);
+          p.vy = p.vy * Math.pow(0.94, f) - 0.015 * f; // slight rise (turtle +y up)
+          return p.age < p.life;
+        });
+        floaters = floaters.filter(function (fl) {
+          fl.age += dt;
+          return fl.age < 900;
+        });
+      }
+
+      /* ---------------- Drawing ---------------- */
+      // Turtle (x,y) -> canvas px: centre origin, y flipped.
+      function px(x) { return x + 300; }
+      function py(y) { return 300 - y; }
+
+      function roundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.arcTo(x + w, y, x + w, y + r, r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+        ctx.lineTo(x + r, y + h);
+        ctx.arcTo(x, y + h, x, y + h - r, r);
+        ctx.lineTo(x, y + r);
+        ctx.arcTo(x, y, x + r, y, r);
+        ctx.closePath();
+      }
+      function starPath(cx, cy, rOuter, rInner, rot) {
+        ctx.beginPath();
+        for (var i = 0; i < 10; i++) {
+          var r = i % 2 === 0 ? rOuter : rInner;
+          var a = rot + i * Math.PI / 5 - Math.PI / 2;
+          var x = cx + Math.cos(a) * r;
+          var y = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+
+      // Interpolated segment positions for smooth movement between steps.
+      function segmentPoints(t) {
+        var pts = [];
+        for (var i = 0; i < snake.length; i++) {
+          var from = prevSnake[Math.min(i, prevSnake.length - 1)] || snake[i];
+          var to = snake[i];
+          pts.push({
+            x: px(from.x + (to.x - from.x) * t),
+            y: py(from.y + (to.y - from.y) * t)
+          });
+        }
+        return pts;
+      }
+
+      function draw(ts) {
+        var pulse = reducedMotion ? 0 : Math.sin(ts / 200);
+
+        // Board + subtle grid
+        ctx.fillStyle = theme.board;
+        ctx.fillRect(0, 0, 600, 600);
+        ctx.strokeStyle = theme.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (var g = 20; g < 600; g += 20) {
+          ctx.moveTo(g + 0.5, 0); ctx.lineTo(g + 0.5, 600);
+          ctx.moveTo(0, g + 0.5); ctx.lineTo(600, g + 0.5);
+        }
+        ctx.stroke();
+
+        // Obstacles: solid blocks with a cross mark
+        obstacles.forEach(function (o) {
+          var x = px(o.x) - 9, y = py(o.y) - 9;
+          ctx.save();
+          ctx.shadowColor = "rgba(0,0,0,0.6)";
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = theme.obstacle;
+          roundedRect(x, y, 18, 18, 4);
+          ctx.fill();
+          ctx.restore();
+          ctx.strokeStyle = theme.obstacleEdge;
+          ctx.lineWidth = 1.5;
+          roundedRect(x, y, 18, 18, 4);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x + 5, y + 5); ctx.lineTo(x + 13, y + 13);
+          ctx.moveTo(x + 13, y + 5); ctx.lineTo(x + 5, y + 13);
+          ctx.stroke();
+        });
+
+        // Bonus food: spinning golden star with a countdown ring
+        if (bonus) {
+          var bx = px(bonus.x), by = py(bonus.y);
+          var frac = Math.max(0, bonus.remaining / bonus.total);
+          var blink = bonus.remaining < 2000 && !reducedMotion &&
+            Math.floor(ts / 160) % 2 === 0;
+          ctx.save();
+          ctx.globalAlpha = blink ? 0.35 : 1;
+          ctx.shadowColor = theme.bonus;
+          ctx.shadowBlur = 18 + pulse * 5;
+          ctx.fillStyle = theme.bonus;
+          starPath(bx, by, 13 + pulse * 1.5, 6, reducedMotion ? 0 : ts / 600);
+          ctx.fill();
+          ctx.restore();
+          ctx.save();
+          ctx.strokeStyle = theme.bonus;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(bx, by, 17, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Food: glowing apple
+        var fx = px(food.x), fy = py(food.y);
+        ctx.save();
+        ctx.shadowColor = theme.food;
+        ctx.shadowBlur = 16 + pulse * 5;
+        ctx.fillStyle = theme.food;
+        ctx.beginPath();
+        ctx.arc(fx, fy + 1, 10 + pulse * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = "#8a5a2b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - 8);
+        ctx.quadraticCurveTo(fx + 1, fy - 13, fx + 4, fy - 15);
+        ctx.stroke();
+        ctx.fillStyle = "#4ade80";
+        ctx.beginPath();
+        ctx.ellipse(fx + 6, fy - 12, 5, 2.6, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.beginPath();
+        ctx.arc(fx - 3.5, fy - 3, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Snake: one smooth rounded ribbon, tail to head, with glow
+        var t = over || !started ? 1 : Math.min(1, acc / currentDelay());
+        var pts = segmentPoints(t);
+        var headPt = pts[0];
+        var tailPt = pts[pts.length - 1];
+        var grad = ctx.createLinearGradient(headPt.x, headPt.y, tailPt.x, tailPt.y);
+        grad.addColorStop(0, theme.head);
+        grad.addColorStop(0.35, theme.body);
+        grad.addColorStop(1, theme.tail);
+
+        function tracePath() {
+          ctx.beginPath();
+          ctx.moveTo(tailPt.x, tailPt.y);
+          for (var i = pts.length - 2; i >= 0; i--) ctx.lineTo(pts[i].x, pts[i].y);
+          if (pts.length === 1) ctx.lineTo(headPt.x + 0.01, headPt.y);
+        }
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowColor = theme.glow;
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 17;
+        tracePath();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255,255,255,0.16)";
+        ctx.lineWidth = 6;
+        tracePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // Head with eyes facing the direction of travel
+        var fwdX = dx / 20, fwdY = -dy / 20;
+        if (fwdX === 0 && fwdY === 0) { fwdX = 0; fwdY = -1; }
+        ctx.save();
+        ctx.shadowColor = theme.glow;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = theme.head;
+        ctx.beginPath();
+        ctx.arc(headPt.x, headPt.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        var perpX = -fwdY, perpY = fwdX;
+        [-1, 1].forEach(function (side) {
+          var ex = headPt.x + fwdX * 4 + perpX * 4.6 * side;
+          var ey = headPt.y + fwdY * 4 + perpY * 4.6 * side;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#111827";
+          ctx.beginPath();
+          ctx.arc(ex + fwdX * 1.3, ey + fwdY * 1.3, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Particles
+        particles.forEach(function (p) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(px(p.x), py(p.y), p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Floating +10 / +50
+        floaters.forEach(function (fl) {
+          var k = fl.age / 900;
+          ctx.save();
+          ctx.globalAlpha = 1 - k;
+          ctx.fillStyle = fl.color;
+          ctx.font = "bold 20px Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(fl.text, px(fl.x), py(fl.y) - 14 - k * 30);
+          ctx.restore();
+        });
+
+        // Score at the top, as in the original; level top-right
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.font = "bold 22px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("Score: " + score, 300, 50);
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillStyle = theme.accent;
+        ctx.fillText("Lv " + level, 585, 50);
+
+        if (paused && !over) {
+          ctx.fillStyle = "rgba(0,0,0,0.55)";
+          ctx.fillRect(0, 0, 600, 600);
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.font = "bold 44px Arial, sans-serif";
+          ctx.fillText("❚❚ PAUSED", 300, 295);
+          ctx.font = "20px 'Noto Sans Myanmar', sans-serif";
+          ctx.fillText("ခဏရပ်ထားသည် — ဆက်ဆော့ရန် ▶ နှိပ်ပါ", 300, 335);
+        }
+        if (over) {
+          ctx.fillStyle = "rgba(0,0,0,0.45)";
+          ctx.fillRect(0, 0, 600, 600);
+          ctx.save();
+          ctx.shadowColor = theme.food;
+          ctx.shadowBlur = 22;
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.font = "bold 52px Arial, sans-serif";
+          ctx.fillText("GAME OVER", 300, 290);
+          ctx.restore();
+          ctx.fillStyle = theme.accent;
+          ctx.font = "bold 26px Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Score: " + score + "  ·  Best: " + best, 300, 335);
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.font = "20px 'Noto Sans Myanmar', sans-serif";
+          ctx.fillText("ပြန်စရန် ↻ ခလုတ် နှိပ်ပါ", 300, 372);
+        }
+      }
+
+      /* ---------------- Main loop ---------------- */
+      function frame(ts) {
+        requestAnimationFrame(frame);
+        if (currentScreen !== "game") { lastTs = ts; return; }
+        if (!lastTs) lastTs = ts;
+        var dt = Math.min(100, ts - lastTs);
+        lastTs = ts;
+
+        if (started && !paused && !over) {
+          acc += dt;
+          var guard = 0;
+          while (acc >= currentDelay() && guard < 8) {
+            acc -= currentDelay();
+            tick();
+            guard++;
+            if (over) { acc = 0; break; }
+          }
+          if (bonus) {
+            bonus.remaining -= dt;
+            if (bonus.remaining <= 0) {
+              bonus = null;
+              setStatus("Bonus အချိန်ကုန်သွားပြီ", null, 1800);
+            }
+          }
+        }
+        updateEffects(dt);
+        draw(ts);
+      }
+
+      /* ---------------- Pause ---------------- */
+      function setPaused(value, silent) {
+        if (!started || over) return;
+        paused = value;
+        updatePauseBtn();
+        if (paused) setStatus("ခဏရပ်ထားသည် — ဆက်ဆော့ရန် ▶ နှိပ်ပါ");
+        else setStatus(PLAYING_MSG);
+        if (!silent) { sfx("click"); buzz(10); }
+      }
+      pauseBtn.addEventListener("click", function () {
+        ensureAudio();
+        setPaused(!paused);
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden && started && !over && !paused) setPaused(true);
+      });
+
+      /* ---------------- Controls ---------------- */
+      document.getElementById("restartBtn").addEventListener("click", function () {
+        ensureAudio();
+        sfx("click");
+        reset();
+      });
+      soundBtn.addEventListener("click", function () {
+        soundOn = !soundOn;
+        updateSoundBtn();
+        savePrefs();
+        if (soundOn) { ensureAudio(); sfx("click"); }
+      });
+      document.querySelectorAll(".swatch").forEach(function (s) {
+        s.addEventListener("click", function () {
+          applyTheme(s.getAttribute("data-theme"));
+          ensureAudio();
+          sfx("click");
+          buzz(10);
+        });
+      });
+
+      // Keyboard arrows (and WASD), Space/P pause, R restart, M mute
+      var KEYS = {
+        ArrowUp: [0, 20], ArrowDown: [0, -20], ArrowLeft: [-20, 0], ArrowRight: [20, 0],
+        w: [0, 20], s: [0, -20], a: [-20, 0], d: [20, 0],
+        W: [0, 20], S: [0, -20], A: [-20, 0], D: [20, 0]
+      };
+      document.addEventListener("keydown", function (e) {
+        if (currentScreen !== "game") return;
+        if (e.key === "Escape") { showScreen("home"); return; }
+        if (KEYS[e.key]) {
+          e.preventDefault();
+          turn(KEYS[e.key][0], KEYS[e.key][1]);
+        } else if (e.key === " " || e.key === "p" || e.key === "P") {
+          e.preventDefault();
+          ensureAudio();
+          setPaused(!paused);
+        } else if (e.key === "r" || e.key === "R" || e.key === "Enter") {
+          if (over || e.key !== "Enter") { ensureAudio(); reset(); }
+        } else if (e.key === "m" || e.key === "M") {
+          soundOn = !soundOn;
+          updateSoundBtn();
+          savePrefs();
+        }
+      });
+
+      // On-screen direction buttons: react on touch-down, not release.
+      document.querySelectorAll(".dpad button").forEach(function (btn) {
+        var parts = btn.getAttribute("data-dir").split(",");
+        var x = parseInt(parts[0], 10), y = parseInt(parts[1], 10);
+        btn.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          turn(x, y);
+        });
+        btn.addEventListener("click", function () { turn(x, y); });
+      });
+
+      // Swipe on the board (chained swipes allowed, page never scrolls)
+      var touchStart = null;
+      canvas.addEventListener("pointerdown", function (e) {
+        touchStart = { x: e.clientX, y: e.clientY };
+      });
+      canvas.addEventListener("pointermove", function (e) {
+        if (!touchStart) return;
+        var mx = e.clientX - touchStart.x;
+        var my = e.clientY - touchStart.y;
+        if (Math.max(Math.abs(mx), Math.abs(my)) < 24) return;
+        if (Math.abs(mx) > Math.abs(my)) turn(mx > 0 ? 20 : -20, 0);
+        else turn(0, my > 0 ? -20 : 20); // screen down = turtle -y
+        touchStart = { x: e.clientX, y: e.clientY };
+      });
+      function endSwipe() { touchStart = null; }
+      canvas.addEventListener("pointerup", endSwipe);
+      canvas.addEventListener("pointercancel", endSwipe);
+      canvas.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+      /* ---------------- CGM Games home: categories + game catalog ----------------
+         To add a future game: add one entry to GAMES (with its category ids
+         and card art) and wire its open() to that game's screen. Categories
+         with no games yet show the "မကြာမီ လာမယ်" empty state. */
+      var CATEGORIES = [
+        { id: "all",     label: "အားလုံး" },
+        { id: "arcade",  label: "Arcade" },
+        { id: "classic", label: "Classic" },
+        { id: "puzzle",  label: "Puzzle" },
+        { id: "action",  label: "Action" }
+      ];
+      var GAMES = [
+        {
+          id: "snake",
+          title: "Snake",
+          categories: ["arcade", "classic"],
+          desc: "အစာစားပြီး ရှည်လာအောင်လုပ် — နံရံ၊ အတားအဆီးနဲ့ ကိုယ်ထည်ကို ရှောင်",
+          artBg: "radial-gradient(120% 130% at 50% 0%, #173d17 0%, #071207 70%)",
+          art:
+            '<svg viewBox="0 0 200 150" role="img" aria-label="Snake">' +
+            '<path d="M22 118 C 62 118, 54 78, 94 78 S 138 42, 162 42" fill="none" ' +
+            'stroke="#22c55e" stroke-width="17" stroke-linecap="round"/>' +
+            '<path d="M22 118 C 62 118, 54 78, 94 78 S 138 42, 162 42" fill="none" ' +
+            'stroke="rgba(255,255,255,0.18)" stroke-width="6" stroke-linecap="round"/>' +
+            '<circle cx="166" cy="42" r="13" fill="#a6ff4d"/>' +
+            '<circle cx="170" cy="37" r="3.4" fill="#ffffff"/>' +
+            '<circle cx="171.5" cy="37" r="1.8" fill="#111827"/>' +
+            '<circle cx="158" cy="112" r="11" fill="#ff3b30"/>' +
+            '<ellipse cx="164" cy="99" rx="5.5" ry="3" fill="#4ade80" transform="rotate(-25 164 99)"/>' +
+            '<circle cx="154" cy="108" r="2.8" fill="rgba(255,255,255,0.8)"/>' +
+            "</svg>",
+          open: function () { showScreen("game"); }
+        }
+      ];
+
+      var currentScreen = "home";
+      var activeCategory = "all";
+
+      function categoryLabel(id) {
+        for (var i = 0; i < CATEGORIES.length; i++) {
+          if (CATEGORIES[i].id === id) return CATEGORIES[i].label;
+        }
+        return id;
+      }
+      function gamesInCategory(id) {
+        if (id === "all") return GAMES.slice();
+        return GAMES.filter(function (g) { return g.categories.indexOf(id) !== -1; });
+      }
+
+      function renderHome() {
+        var chipsEl = document.getElementById("categoryChips");
+        var gridEl = document.getElementById("gameGrid");
+        chipsEl.innerHTML = "";
+        CATEGORIES.forEach(function (cat) {
+          var chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "chip" + (cat.id === activeCategory ? " active" : "");
+          chip.setAttribute("aria-pressed", cat.id === activeCategory ? "true" : "false");
+          chip.innerHTML = cat.label +
+            '<span class="count">' + gamesInCategory(cat.id).length + "</span>";
+          chip.addEventListener("click", function () {
+            activeCategory = cat.id;
+            ensureAudio();
+            sfx("click");
+            buzz(10);
+            renderHome();
+          });
+          chipsEl.appendChild(chip);
+        });
+
+        gridEl.innerHTML = "";
+        var list = gamesInCategory(activeCategory);
+        if (!list.length) {
+          var empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.innerHTML = '<div class="big">မကြာမီ လာမယ်</div>' +
+            categoryLabel(activeCategory) + " game တွေ ဒီနေရာမှာ ထပ်ထည့်ပေးသွားမယ်";
+          gridEl.appendChild(empty);
+          return;
+        }
+        list.forEach(function (game) {
+          var card = document.createElement("button");
+          card.type = "button";
+          card.className = "game-card";
+          card.setAttribute("aria-label", game.title + " ဆော့မယ်");
+          var meta = game.categories.map(categoryLabel).join(" · ");
+          if (game.id === "snake" && best > 0) meta = "အကောင်းဆုံး " + best;
+          card.innerHTML =
+            '<div class="card-art" style="background:' + game.artBg + '">' + game.art + "</div>" +
+            '<div class="card-body">' +
+              '<div class="card-title">' + game.title + "</div>" +
+              '<p class="card-desc">' + game.desc + "</p>" +
+              '<div class="card-meta"><span>' + meta + "</span>" +
+              '<span class="play-pill">▶ ဆော့မယ်</span></div>' +
+            "</div>";
+          card.addEventListener("click", function () {
+            ensureAudio();
+            sfx("click");
+            buzz(10);
+            game.open();
+          });
+          gridEl.appendChild(card);
+        });
+        if (activeCategory === "all") {
+          var soon = document.createElement("div");
+          soon.className = "coming-card";
+          soon.innerHTML = '<div class="plus">+</div>' +
+            '<div class="soon">နောက် game များ</div>' +
+            "<div>မကြာမီ လာမယ်</div>";
+          gridEl.appendChild(soon);
+        }
+      }
+
+      /* ---------------- Screen navigation ---------------- */
+      function showScreen(name) {
+        currentScreen = name;
+        document.getElementById("homeScreen").classList.toggle("active", name === "home");
+        document.getElementById("gameScreen").classList.toggle("active", name === "game");
+        if (name === "home") {
+          if (started && !over && !paused) setPaused(true, true);
+          renderHome(); // refresh best score on the card
+        } else {
+          lastTs = 0;
+          if (over) reset();
+        }
+        updateTelegramBackButton();
+      }
+      document.getElementById("backBtn").addEventListener("click", function () {
+        ensureAudio();
+        sfx("click");
+        buzz(10);
+        showScreen("home");
+      });
+
+      /* ---------------- Telegram Mini App (safe no-op in a browser) ---------------- */
+      var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+      function updateTelegramBackButton() {
+        if (!tg || !tg.BackButton) return;
+        try {
+          if (currentScreen === "game") tg.BackButton.show();
+          else tg.BackButton.hide();
+        } catch (e) { /* ignore */ }
+      }
+      function initTelegram() {
+        if (!tg) return;
+        try {
+          tg.ready();
+          tg.expand();
+          if (tg.setHeaderColor) tg.setHeaderColor(theme.bg);
+          if (tg.setBackgroundColor) tg.setBackgroundColor(theme.bg);
+          if (tg.BackButton) {
+            tg.BackButton.onClick(function () { showScreen("home"); });
+          }
+          updateTelegramBackButton();
+        } catch (e) { /* ignore: normal browser behaviour continues */ }
+      }
+
+      /* ---------------- Init ---------------- */
+      loadPrefs();
+      applyTheme(themeKey);
+      updateSoundBtn();
+      reset();
+      renderHome();
+      initTelegram();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
