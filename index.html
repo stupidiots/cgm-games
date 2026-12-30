@@ -142,8 +142,81 @@
         container-type: size;
       }
       .board-wrap {
+        position: relative;
         width: min(640px, calc(100vw - 8px), calc(100dvh - 290px));
         aspect-ratio: 1 / 1;
+      }
+      /* Game-over restart: large button low on the board, thumb-reachable,
+         absolutely positioned so the board never shrinks for it. */
+      .snake-over {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0 16px 7%;
+        pointer-events: none;
+      }
+      .snake-over[hidden] { display: none; }
+      .restart-big {
+        pointer-events: auto;
+        min-width: min(260px, 82%);
+        padding: 16px 30px;
+        border: none;
+        border-radius: 999px;
+        font: inherit;
+        font-size: 21px;
+        font-weight: 900;
+        line-height: 1.3;
+        color: #0b1408;
+        background: linear-gradient(90deg, var(--accent), #38e1ff);
+        box-shadow: 0 0 26px var(--accent);
+        cursor: pointer;
+        touch-action: manipulation;
+        animation: restart-pulse 1.1s ease-in-out infinite;
+      }
+      .restart-big:active { filter: brightness(1.15); }
+      @keyframes restart-pulse {
+        0%, 100% { filter: brightness(1); }
+        50% { filter: brightness(1.18); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .restart-big { animation: none; }
+      }
+      /* Everyday restart lives in the spare bottom corner beside the
+         D-pad (mirrors the theme picker on the left), never at the top. */
+      .bottom-restart {
+        position: absolute;
+        right: 2px;
+        bottom: 2px;
+        width: 68px;
+        height: 64px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        border: 1.5px solid var(--btn-border);
+        border-radius: 16px;
+        background: var(--btn);
+        color: var(--btn-text);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1.25;
+        padding: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .bottom-restart .ricon { font-size: 22px; line-height: 1; }
+      .bottom-restart:active { filter: brightness(1.35); }
+      .bottom-restart[hidden] { display: none; }
+      @media (max-width: 380px) {
+        .dpad { grid-template-columns: repeat(3, 58px); }
+        .swatches { grid-template-columns: repeat(2, 24px); }
+        .swatch { width: 24px; height: 24px; }
+        .bottom-restart { width: 60px; height: 60px; font-size: 12px; }
       }
       @supports (width: 1cqw) {
         .board-wrap { width: min(640px, 100cqw, 100cqh); }
@@ -243,7 +316,7 @@
         display: none;
         position: absolute;
         right: 2px;
-        bottom: 6px;
+        bottom: 76px;
         width: 110px;
         margin: 0;
         font-size: 11.5px;
@@ -294,6 +367,14 @@
         .icon-btn { flex: 1; width: auto; min-height: 38px; }
         .theme-picker { position: static; flex-direction: row; }
         .swatches { display: flex; }
+        .bottom-restart {
+          position: static;
+          width: 160px;
+          height: 52px;
+          flex-direction: row;
+          gap: 8px;
+          font-size: 15px;
+        }
         .dpad { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 42px); }
         .hint { display: none; }
       }
@@ -356,7 +437,7 @@
       .chip.active .count { color: var(--accent); }
       .game-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(158px, 224px));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         justify-content: center;
         gap: 14px;
         width: 100%;
@@ -387,14 +468,16 @@
       }
       .card-meta {
         display: flex;
-        justify-content: space-between;
-        align-items: center;
+        flex-direction: column;
+        align-items: stretch;
         gap: 8px;
         font-size: 12px;
         color: var(--muted);
       }
+      .card-meta > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .play-pill {
         flex: none;
+        text-align: center;
         background: var(--btn);
         border: 1px solid var(--btn-border);
         color: var(--btn-text);
@@ -412,7 +495,7 @@
         justify-content: center;
         gap: 6px;
         color: var(--muted);
-        min-height: 216px;
+        min-height: 180px;
         padding: 18px;
         text-align: center;
         font-size: 14px;
@@ -455,6 +538,384 @@
         touch-action: manipulation;
       }
       .back-btn:active { filter: brightness(1.35); }
+
+      /* ---------- Racing: neon chase-cam shooter ---------- */
+      #raceScreen {
+        --panel: #16102e;
+        --border: #352a63;
+        --text: #f2efff;
+        --muted: #b3a8dd;
+        --accent: #38e1ff;
+        --btn: #241a4d;
+        --btn-border: #5b3df0;
+        --btn-text: #d9f6ff;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: calc(6px + env(safe-area-inset-top, 0px)) 4px
+          max(6px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        background:
+          radial-gradient(560px 260px at 15% -5%, rgba(255, 61, 119, 0.22), transparent 60%),
+          radial-gradient(560px 280px at 88% 0%, rgba(56, 225, 255, 0.18), transparent 60%),
+          #0a0618;
+      }
+      /* Slim brand row + ONE slim HUD bar, so the road is tall/wide. */
+      #raceScreen { gap: 5px; }
+      #raceScreen .brand-row {
+        justify-content: flex-start;
+        gap: 8px;
+        padding-left: 42px;
+        min-height: 36px;
+      }
+      #raceScreen .back-btn { width: 34px; height: 34px; font-size: 16px; border-radius: 10px; }
+      .race-logo { font-size: clamp(20px, 5.8vw, 26px); }
+      /* RACING pill dropped from the brand row so the labelled
+         ⛶ အပြည့်မြင် button fits beside pause/sound. */
+      .race-title { display: none; }
+      .race-icon-row { margin-left: auto; gap: 5px; }
+      .race-icon-row .icon-btn { width: 36px; min-height: 36px; font-size: 15px; border-radius: 10px; }
+      .race-icon-row .fs-btn { width: auto; padding: 0 10px; font-size: 13px; }
+      .race-hud {
+        display: flex;
+        gap: 6px;
+        align-items: stretch;
+        margin-top: 5px;
+      }
+      #raceScreen .stats { flex: 1.85; border-radius: 12px; }
+      #raceTimeVal { font-size: 12.5px; }
+      #raceScreen .stat { padding: 2px 1px 3px; line-height: 1.1; }
+      #raceScreen .stat .label { font-size: 9px; }
+      #raceScreen .stat .value {
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bars-box {
+        flex: 0.78;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 5px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px 8px;
+      }
+      .bar-row { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+      .bar-row .bar-label { flex: none; width: 16px; text-align: center; white-space: nowrap; }
+      .bar-track {
+        flex: 1;
+        min-width: 0;
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.10);
+        overflow: hidden;
+      }
+      .bar-fill { height: 100%; width: 100%; border-radius: 999px; transition: width 0.15s ease; }
+      #raceHealthFill { background: linear-gradient(90deg, #ff3d77, #ffb347, #a6ff4d); }
+      #raceNitroFill { background: linear-gradient(90deg, #38e1ff, #7c6cff); width: 100%; }
+      .weapon-pill {
+        flex: none;
+        width: 104px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0;
+        background: linear-gradient(135deg, #2b1650, #16102e);
+        border: 1.5px solid #ff3d77;
+        border-radius: 12px;
+        padding: 3px 9px;
+        line-height: 1.2;
+        box-shadow: 0 0 14px rgba(255, 61, 119, 0.25);
+      }
+      .weapon-pill .w-name { font-size: 12.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .weapon-pill .w-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .race-wrap {
+        position: relative;
+        width: min(640px, calc(100vw - 8px), calc((100dvh - 330px) * 0.71));
+        aspect-ratio: 27 / 38;
+      }
+      @supports (width: 1cqw) {
+        .race-wrap { width: min(640px, 100cqw, calc(100cqh * 0.7105)); }
+      }
+      #raceBoard { border-color: #352a63; background: #12082e; }
+      /* Slim toast at the very top of the play area (over the sky),
+         never a big box over the road. Fades in ~1.5s. */
+      .race-banner {
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translate(-50%, -6px);
+        width: max-content;
+        max-width: 94%;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(18, 8, 46, 0.78);
+        border: 1px solid #ffd60a;
+        color: #fff;
+        font-size: 14.5px;
+        font-weight: 800;
+        text-align: center;
+        line-height: 1.35;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        box-shadow: 0 0 16px rgba(255, 214, 10, 0.3);
+        z-index: 3;
+      }
+      .race-banner.show { opacity: 1; transform: translate(-50%, 0); }
+      .race-banner small { display: inline; margin-left: 6px; font-size: 12px; font-weight: 600; color: #ffe98a; }
+      .race-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        background: rgba(8, 4, 24, 0.62);
+        border-radius: 12px;
+        overflow-y: auto;
+      }
+      /* Bottom bar below the canvas: status text + restart button.
+         Restart never overlays the road/car during gameplay. */
+      .race-status-row {
+        flex: none;
+        width: min(640px, 100%);
+        min-height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 6px;
+      }
+      .race-status-row .status {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+        min-height: 0;
+        font-size: 13px;
+        line-height: 1.35;
+        text-align: center;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .race-overlay[hidden] { display: none; }
+      .race-card {
+        width: min(430px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        text-align: center;
+        background: rgba(22, 16, 46, 0.96);
+        border: 1.5px solid #5b3df0;
+        border-radius: 20px;
+        padding: 16px 14px 14px;
+        box-shadow: 0 0 34px rgba(124, 108, 255, 0.35);
+      }
+      .race-map-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 10px 0 12px;
+      }
+      .race-map-grid[hidden] { display: none; }
+      .race-map-btn {
+        border: 2px solid rgba(255,255,255,0.22);
+        border-radius: 14px;
+        padding: 9px 8px 8px;
+        color: #fff;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        touch-action: manipulation;
+        line-height: 1.3;
+        min-height: 68px;
+      }
+      .race-map-btn .m-name { display: block; font-size: 15px; font-weight: 900; }
+      .race-map-btn .m-sub { display: block; font-size: 11.5px; opacity: 0.92; margin-top: 2px; }
+      .race-map-btn.selected { border-color: #ffd60a; box-shadow: 0 0 0 2px rgba(255,214,10,0.55), 0 0 16px rgba(255,214,10,0.35); }
+      .race-map-btn.locked { filter: grayscale(0.85) brightness(0.62); cursor: not-allowed; }
+      .race-actions { display: flex; gap: 8px; margin-top: 9px; }
+      .race-actions:empty { display: none; }
+      .race-action-btn {
+        flex: 1;
+        border: 1.5px solid #5b3df0;
+        border-radius: 999px;
+        padding: 12px 8px;
+        background: rgba(36, 26, 77, 0.95);
+        color: #fff;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 900;
+        line-height: 1.3;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .race-action-btn:active { filter: brightness(1.35); }
+      .ctl-btn.is-empty { opacity: 0.45; filter: grayscale(0.55); }
+      .race-card h2 {
+        margin: 0 0 8px;
+        font-family: "Arial Black", system-ui, sans-serif;
+        font-style: italic;
+        font-size: 30px;
+        letter-spacing: 0.04em;
+        background: linear-gradient(90deg, #38e1ff, #7c6cff, #ff3d77, #ffb347);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+      }
+      .race-card p { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+      .race-card .big-score { color: #fff; font-size: 17px; font-weight: 800; line-height: 1.6; }
+      .race-start-btn {
+        width: 100%;
+        border: none;
+        border-radius: 999px;
+        padding: 16px 30px;
+        font: inherit;
+        font-size: 20px;
+        font-weight: 900;
+        color: #1a0533;
+        background: linear-gradient(90deg, #a6ff4d, #38e1ff);
+        cursor: pointer;
+        touch-action: manipulation;
+        box-shadow: 0 0 22px rgba(56, 225, 255, 0.45);
+      }
+      .race-start-btn:active { filter: brightness(1.2); }
+      .race-controls {
+        flex: none;
+        width: min(640px, 100%);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 8px;
+        padding: 0 2px;
+      }
+      .steer-cluster { display: flex; gap: 8px; justify-content: flex-start; }
+      .fire-cluster { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+      .mid-cluster { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+      .ctl-btn {
+        border: 1.5px solid var(--border);
+        background: rgba(22, 16, 46, 0.92);
+        color: var(--text);
+        font: inherit;
+        font-weight: 900;
+        cursor: pointer;
+        touch-action: none;
+        padding: 0;
+        line-height: 1.15;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      .ctl-btn.held { filter: brightness(1.7); border-color: var(--accent); }
+      .steer-btn { width: 72px; height: 78px; border-radius: 20px; font-size: 32px; color: #38e1ff; }
+      .fire-btn {
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        border-color: #ff3d77;
+        background: radial-gradient(circle at 35% 30%, #ff7aa2, #e0115f 62%, #8f0a3e);
+        color: #fff;
+        font-size: 19px;
+        box-shadow: 0 0 24px rgba(255, 61, 119, 0.5);
+      }
+      .fire-btn small { display: block; font-size: 11px; font-weight: 700; opacity: 0.9; }
+      .nitro-btn {
+        width: 78px;
+        height: 38px;
+        border-radius: 14px;
+        border-color: #38e1ff;
+        color: #aef3ff;
+        font-size: 14px;
+        background: linear-gradient(135deg, #0b3049, #241a4d);
+      }
+      .brake-btn { width: 78px; height: 34px; border-radius: 14px; color: #ffb3c2; font-size: 13px; }
+      @media (max-width: 380px) {
+        #raceScreen .stat .value { font-size: 14px; }
+        .weapon-pill { width: 104px; }
+      }
+      @media (max-width: 360px) {
+        .race-title { display: none; }
+      }
+      @media (max-height: 700px) and (orientation: portrait) {
+        .steer-btn { width: 64px; height: 68px; }
+        .fire-btn { width: 76px; height: 76px; }
+        .race-logo { font-size: 20px; }
+      }
+      @media (orientation: landscape) and (max-height: 540px) {
+        #raceScreen {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 272px;
+          grid-template-rows: auto auto 1fr;
+          grid-template-areas: "board top" "board status" "board controls";
+          align-items: center;
+          gap: 6px 10px;
+        }
+        #raceScreen .topbar { grid-area: top; width: 100%; }
+        #raceScreen .board-area { grid-area: board; height: 100%; }
+        .race-status-row { grid-area: status; width: 100%; }
+        .race-controls { grid-area: controls; width: 100%; }
+        .race-title { display: none; }
+        .race-hud { flex-wrap: wrap; }
+        #raceScreen .stats { flex: 1 1 100%; }
+        .weapon-pill { flex: 1; width: auto; }
+        .steer-btn { width: 54px; height: 66px; font-size: 26px; }
+        .fire-btn { width: 74px; height: 74px; font-size: 16px; }
+        .nitro-btn, .brake-btn { width: 62px; }
+      }
+
+      /* ---------- Full screen (⛶ အပြည့်မြင်) ---------- */
+      .fs-pill {
+        margin-top: 16px;
+        padding: 10px 22px;
+        border: 1.5px solid var(--btn-border);
+        border-radius: 999px;
+        background: var(--btn);
+        color: var(--btn-text);
+        font: inherit;
+        font-size: 15.5px;
+        font-weight: 800;
+        line-height: 1.3;
+        cursor: pointer;
+        touch-action: manipulation;
+        box-shadow: 0 0 18px rgba(140, 255, 80, 0.18);
+      }
+      .fs-pill:active { filter: brightness(1.3); }
+      .fs-msg {
+        margin: 8px 0 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--muted);
+        text-align: center;
+      }
+      .fs-msg:empty { display: none; }
+      .chips { margin-top: 18px; }
+      .fs-btn {
+        width: auto;
+        padding: 0 12px;
+        font-size: 13.5px;
+        white-space: nowrap;
+      }
+      @media (max-width: 380px) {
+        #snakeFsBtn { width: 42px; padding: 0; font-size: 17px; }
+        #snakeFsBtn .fs-label { display: none; }
+        #raceFsBtn { padding: 0 8px; font-size: 12.5px; }
+      }
+      /* In full screen the active screen fills the whole display;
+         board sizing is container-based, so it grows to fit while
+         the controls stay pinned at the bottom. */
+      :fullscreen, :-webkit-full-screen { background: var(--bg); }
+      :fullscreen body, :-webkit-full-screen body { height: 100dvh; }
+      :fullscreen .screen.active, :-webkit-full-screen .screen.active {
+        width: 100vw;
+        height: 100dvh;
+      }
     </style>
   </head>
   <body>
@@ -464,6 +925,9 @@
       <div class="home-inner">
         <h1 class="logo home-logo">CGM Games</h1>
         <p class="home-tagline">ဆော့ချင်တဲ့ game ကို ရွေးပြီး ဆော့လိုက်ပါ</p>
+        <button id="homeFsBtn" class="fs-pill" type="button"
+          aria-pressed="false" aria-label="အပြည့်မြင် · Full screen">⛶ အပြည့်မြင်</button>
+        <p class="fs-msg" id="fsMsg" aria-live="polite"></p>
         <nav class="chips" id="categoryChips" aria-label="Game အမျိုးအစားများ"></nav>
         <div class="game-grid" id="gameGrid"></div>
         <p class="home-foot">နောက် game အသစ်တွေ ဒီမှာပဲ ထပ်ထည့်ပေးသွားမယ်</p>
@@ -496,8 +960,9 @@
           </div>
           <div class="icon-row">
             <button id="pauseBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="ရပ်မယ် · Pause" title="ရပ်မယ် · Pause">❚❚</button>
-            <button id="restartBtn" class="icon-btn" type="button" aria-label="ပြန်စမယ် · Restart" title="ပြန်စမယ် · Restart">↻</button>
             <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="အသံ ပိတ်မယ် · Sound off" title="အသံ ပိတ်မယ် · Sound off">♪</button>
+            <button id="snakeFsBtn" class="icon-btn fs-btn" type="button" aria-pressed="false"
+              aria-label="အပြည့်မြင် · Full screen" title="အပြည့်မြင် · Full screen"><span aria-hidden="true">⛶</span> <span class="fs-label">အပြည့်မြင်</span></button>
           </div>
         </div>
       </header>
@@ -506,6 +971,10 @@
         <div class="board-wrap">
           <canvas id="board" width="900" height="900" role="img"
             aria-label="Snake game board. Swipe or use the arrow buttons to steer the snake to the food, grab the golden bonus before it vanishes, and avoid walls, obstacles, and your own body."></canvas>
+          <div class="snake-over" id="snakeOver" hidden>
+            <button id="snakeOverRestart" class="restart-big" type="button"
+              aria-label="ပြန်စမယ် · Restart">↻ ပြန်စမယ်</button>
+          </div>
         </div>
       </div>
 
@@ -530,7 +999,104 @@
           <button type="button" class="down"  data-dir="0,-20"  aria-label="အောက် · Down">▼</button>
         </div>
 
+        <button id="restartBtn" class="bottom-restart" type="button"
+          aria-label="ပြန်စမယ် · Restart" title="ပြန်စမယ် · Restart">
+          <span class="ricon" aria-hidden="true">↻</span><span>ပြန်စမယ်</span>
+        </button>
+
         <p class="hint">Swipe လုပ်ပါ · မြှားခလုတ် နှိပ်ပါ · Keyboard မြှား/WASD · Space = ရပ်/ဆက်</p>
+      </div>
+    </main>
+
+    <main id="raceScreen" class="screen">
+      <header class="topbar">
+        <div class="brand-row">
+          <button id="raceBackBtn" class="back-btn" type="button"
+            aria-label="ပင်မစာမျက်နှာသို့ ပြန်မယ် · Back to CGM Games home"
+            title="ပင်မစာမျက်နှာ · Home">←</button>
+          <p class="logo race-logo">CGM Games</p>
+          <p class="game-title race-title">RACING</p>
+          <div class="icon-row race-icon-row">
+            <button id="racePauseBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="ရပ်မယ် · Pause" title="ရပ်မယ် · Pause">❚❚</button>
+            <button id="raceSoundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="အသံ ပိတ်မယ် · Sound off" title="အသံ ပိတ်မယ် · Sound off">♪</button>
+            <button id="raceFsBtn" class="icon-btn fs-btn" type="button" aria-pressed="false"
+              aria-label="အပြည့်မြင် · Full screen" title="အပြည့်မြင် · Full screen"><span aria-hidden="true">⛶</span> <span class="fs-label">အပြည့်မြင်</span></button>
+          </div>
+        </div>
+        <!-- One slim HUD bar: stats + health/nitro + weapon inline,
+             so the road gets the height instead. -->
+        <div class="race-hud">
+          <div class="stats">
+            <div class="stat">
+              <span class="label">အဆင့်</span>
+              <span class="value" id="racePosVal">8/10</span>
+            </div>
+            <div class="stat">
+              <span class="label">ပတ် Lap</span>
+              <span class="value" id="raceLapVal">1/3</span>
+            </div>
+            <div class="stat">
+              <span class="label">km/h</span>
+              <span class="value" id="raceSpeedVal">0</span>
+            </div>
+            <div class="stat">
+              <span class="label">အချိန်</span>
+              <span class="value" id="raceTimeVal">0:00</span>
+            </div>
+          </div>
+          <div class="bars-box">
+            <div class="bar-row">
+              <span class="bar-label" aria-label="အသက်">❤</span>
+              <div class="bar-track"><div class="bar-fill" id="raceHealthFill"></div></div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label" aria-label="Nitro">🔥</span>
+              <div class="bar-track"><div class="bar-fill" id="raceNitroFill"></div></div>
+            </div>
+          </div>
+          <div class="weapon-pill" id="raceWeaponPill">
+            <span class="w-name" id="raceWeaponName">🚫 လက်နက်မရှိ</span>
+            <span class="w-sub" id="raceWeaponSub">box စားမှ ပစ်ရ</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="board-area">
+        <div class="board-wrap race-wrap">
+          <canvas id="raceBoard" width="1080" height="1520" role="img"
+            aria-label="Racing game. Ten cars race laps on a circuit map. Steer with the left and right buttons or by dragging, collect rare weapon boxes and nitro canisters, shoot rivals while racing, and finish in the top three to unlock the next map."></canvas>
+          <div class="race-banner" id="raceBanner" aria-live="polite"></div>
+          <div class="race-overlay" id="raceOverlay">
+            <div class="race-card">
+              <h2 id="raceOverlayTitle">RACING</h2>
+              <p id="raceOverlayText">၁၀ စီး ပြိုင်မယ် · 1/2/3 ရမှ နောက် map ပွင့်မယ်</p>
+              <div class="race-map-grid" id="raceMapGrid"></div>
+              <button id="raceStartBtn" class="race-start-btn" type="button">▶ ပြိုင်မယ်</button>
+              <div class="race-actions" id="raceOverlayActions"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status only below the canvas. No restart here: it sat next to
+           FIRE and got tapped by accident. Restart lives in the pause
+           menu and on the finish screen. -->
+      <div class="race-status-row">
+        <p class="status" id="raceStatus" aria-live="polite">Map ရွေးပြီး ပြိုင်ပါ</p>
+      </div>
+
+      <div class="race-controls">
+        <div class="steer-cluster">
+          <button type="button" class="ctl-btn steer-btn" id="raceLeftBtn" aria-label="ဘယ်ကွေ့ · Steer left">◀</button>
+          <button type="button" class="ctl-btn steer-btn" id="raceRightBtn" aria-label="ညာကွေ့ · Steer right">▶</button>
+        </div>
+        <div class="mid-cluster">
+          <button type="button" class="ctl-btn nitro-btn" id="raceNitroBtn" aria-label="Nitro မြန်အောင်လုပ်">🔥 NITRO</button>
+          <button type="button" class="ctl-btn brake-btn" id="raceBrakeBtn" aria-label="ဘရိတ် · Brake">🛑 ဘရိတ်</button>
+        </div>
+        <div class="fire-cluster">
+          <button type="button" class="ctl-btn fire-btn" id="raceFireBtn" aria-label="ပစ်မယ် · Fire">🎯 ပစ်<small>FIRE</small></button>
+        </div>
       </div>
     </main>
 
@@ -553,6 +1119,8 @@
       var statusEl = document.getElementById("status");
       var pauseBtn = document.getElementById("pauseBtn");
       var soundBtn = document.getElementById("soundBtn");
+      var restartBtnEl = document.getElementById("restartBtn");
+      var snakeOverEl = document.getElementById("snakeOver");
 
       var reducedMotion = window.matchMedia &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -593,6 +1161,10 @@
 
       /* ---------------- Persistent prefs (best / theme / sound) ---------------- */
       var best = 0;
+      var raceBest = 0;
+      var raceUnlocked = 1; // maps unlocked (1..6)
+      var raceBestPos = [0, 0, 0, 0, 0, 0]; // best finish per map, 0 = none
+      var raceMapSel = 0;
       var soundOn = true;
       function loadPrefs() {
         try {
@@ -600,6 +1172,19 @@
           if (!raw) return;
           var p = JSON.parse(raw);
           if (typeof p.best === "number" && p.best >= 0) best = p.best;
+          if (typeof p.raceBest === "number" && p.raceBest >= 0) raceBest = p.raceBest;
+          if (typeof p.raceUnlocked === "number") {
+            raceUnlocked = Math.max(1, Math.min(6, Math.floor(p.raceUnlocked)));
+          }
+          if (Array.isArray(p.raceBestPos)) {
+            for (var bi = 0; bi < 6; bi++) {
+              var bv = p.raceBestPos[bi];
+              raceBestPos[bi] = (typeof bv === "number" && bv >= 1 && bv <= 10) ? Math.floor(bv) : 0;
+            }
+          }
+          if (typeof p.raceMapSel === "number") {
+            raceMapSel = Math.max(0, Math.min(raceUnlocked - 1, Math.floor(p.raceMapSel)));
+          }
           if (p.theme && THEMES[p.theme]) themeKey = p.theme;
           if (typeof p.sound === "boolean") soundOn = p.sound;
         } catch (e) { /* storage unavailable: play without persistence */ }
@@ -607,7 +1192,8 @@
       function savePrefs() {
         try {
           window.localStorage.setItem("snake-game-prefs", JSON.stringify({
-            best: best, theme: themeKey, sound: soundOn
+            best: best, raceBest: raceBest, theme: themeKey, sound: soundOn,
+            raceUnlocked: raceUnlocked, raceBestPos: raceBestPos, raceMapSel: raceMapSel
           }));
         } catch (e) { /* ignore */ }
       }
@@ -667,6 +1253,25 @@
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(t0); osc.stop(t0 + dur + 0.02);
       }
+      function noiseBurst(dur, vol, cutoff, delay) {
+        if (!audioCtx) return;
+        var t0 = audioCtx.currentTime + (delay || 0);
+        var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+        var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        var data = buffer.getChannelData(0);
+        for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        var filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(cutoff || 900, t0);
+        filter.frequency.exponentialRampToValueAtTime(90, t0 + dur);
+        var gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(vol || 0.2, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        src.start(t0);
+      }
       function sfx(name) {
         if (!soundOn) return;
         ensureAudio();
@@ -687,6 +1292,25 @@
           tone(196, 0.3, "sawtooth", 0.07, 0.42);
         } else if (name === "click") { tone(440, 0.05, "sine", 0.08, 0); }
         else if (name === "spawn") { tone(1046, 0.09, "sine", 0.1, 0, 1568); }
+        else if (name === "shoot") { tone(880, 0.07, "square", 0.05, 0, 220); noiseBurst(0.05, 0.05, 2600); }
+        else if (name === "machine") { tone(720, 0.05, "square", 0.04, 0, 200); noiseBurst(0.04, 0.04, 3000); }
+        else if (name === "laser") { tone(1800, 0.12, "sawtooth", 0.05, 0, 300); }
+        else if (name === "missile") { noiseBurst(0.35, 0.1, 1400); tone(300, 0.3, "sine", 0.05, 0, 900); }
+        else if (name === "bomb") { tone(160, 0.25, "sine", 0.1, 0, 60); }
+        else if (name === "explosion") { noiseBurst(0.55, 0.32, 800); tone(90, 0.5, "sine", 0.22, 0, 40); }
+        else if (name === "crash") { noiseBurst(0.3, 0.28, 1100); tone(140, 0.25, "sawtooth", 0.1, 0, 60); }
+        else if (name === "coin") { tone(1320, 0.07, "sine", 0.1, 0); tone(1760, 0.12, "sine", 0.1, 0.06); }
+        else if (name === "pickup") {
+          tone(659, 0.09, "triangle", 0.14, 0);
+          tone(880, 0.09, "triangle", 0.14, 0.07);
+          tone(1174, 0.09, "triangle", 0.14, 0.14);
+          tone(1568, 0.18, "triangle", 0.15, 0.21);
+        }
+        else if (name === "nitro") { noiseBurst(0.4, 0.09, 2000); tone(220, 0.35, "sawtooth", 0.04, 0, 660); }
+        else if (name === "near") { noiseBurst(0.22, 0.14, 3200); tone(740, 0.14, "sine", 0.1, 0, 1480); }
+        else if (name === "jump") { tone(300, 0.42, "sine", 0.13, 0, 980); noiseBurst(0.3, 0.06, 1800); }
+        else if (name === "land") { noiseBurst(0.18, 0.2, 700); tone(120, 0.16, "sine", 0.14, 0, 55); }
+        else if (name === "combo") { tone(988, 0.09, "triangle", 0.12, 0); tone(1318, 0.14, "triangle", 0.12, 0.07); }
       }
       function buzz(pattern) {
         try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
@@ -793,6 +1417,8 @@
         started = false; paused = false; over = false;
         particles = []; floaters = [];
         acc = 0;
+        snakeOverEl.hidden = true;
+        restartBtnEl.hidden = false;
         updatePauseBtn();
         setStatus("စတင်ရန် မြှားတစ်ခု နှိပ်ပါ");
         updateHud();
@@ -811,11 +1437,15 @@
         pauseBtn.title = label;
       }
       function updateSoundBtn() {
-        soundBtn.textContent = "♪";
-        soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
         var label = soundOn ? "အသံ ပိတ်မယ် · Sound off" : "အသံ ဖွင့်မယ် · Sound on";
-        soundBtn.setAttribute("aria-label", label);
-        soundBtn.title = label;
+        [soundBtn, document.getElementById("raceSoundBtn")].forEach(function (btn) {
+          if (!btn) return;
+          btn.textContent = "♪";
+          btn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+          btn.setAttribute("aria-label", label);
+          btn.title = label;
+          btn.style.opacity = soundOn ? "" : "0.4";
+        });
       }
 
       // No reversing into the body (checked against the last queued turn,
@@ -844,7 +1474,9 @@
         prevSnake = copySnake();
         if (score > best) { best = score; savePrefs(); }
         updateHud();
-        setStatus(reason + " — နောက်ဆုံးအမှတ် " + score + " · ပြန်စရန် ↻ နှိပ်ပါ", "over");
+        snakeOverEl.hidden = false;
+        restartBtnEl.hidden = true;
+        setStatus(reason + " — နောက်ဆုံးအမှတ် " + score + " · အောက်က ↻ ပြန်စမယ် နှိပ်ပါ", "over");
         sfx("over");
         buzz([120, 60, 200]);
         burst(snake[0].x, snake[0].y, theme.food, 26);
@@ -1201,7 +1833,7 @@
           ctx.fillText("Score: " + score + "  ·  Best: " + best, 300, 335);
           ctx.fillStyle = "rgba(255,255,255,0.9)";
           ctx.font = "20px 'Noto Sans Myanmar', sans-serif";
-          ctx.fillText("ပြန်စရန် ↻ ခလုတ် နှိပ်ပါ", 300, 372);
+          ctx.fillText("↓ အောက်က ခလုတ် နှိပ်ပါ", 300, 372);
         }
       }
 
@@ -1252,11 +1884,14 @@
       });
 
       /* ---------------- Controls ---------------- */
-      document.getElementById("restartBtn").addEventListener("click", function () {
+      function restartSnake() {
         ensureAudio();
         sfx("click");
+        buzz(10);
         reset();
-      });
+      }
+      restartBtnEl.addEventListener("click", restartSnake);
+      document.getElementById("snakeOverRestart").addEventListener("click", restartSnake);
       soundBtn.addEventListener("click", function () {
         soundOn = !soundOn;
         updateSoundBtn();
@@ -1327,6 +1962,2528 @@
       canvas.addEventListener("pointercancel", endSwipe);
       canvas.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
 
+      /* ================= RACING: 10-car circuit championship =================
+         Pseudo-3D segment road, camera behind the player's car.
+         Player + 9 AI rivals race a set number of laps on 6 circuit
+         maps. Weapon boxes are RARE (2 per lap, short-lived, limited
+         ammo); nitro starts EMPTY and only canister pickups fill it.
+         Destroyed cars respawn after a delay. Finish 1st/2nd/3rd to
+         unlock the next map. Restart lives only in pause / finish. */
+      var raceCanvas = document.getElementById("raceBoard");
+      var rctx = raceCanvas.getContext("2d");
+      rctx.scale(2, 2); // 1080x1520 backing store, 540x760 logical units
+      var R_W = 540, R_H = 760, R_HORIZON = 304;
+      var SEG_LEN = 200, RUMBLE = 3, ROAD_W = 2100, CAM_H = 1050;
+      var CAM_DEPTH = 0.84, PLAYER_Z = CAM_H * CAM_DEPTH, DRAW_DIST = 74;
+      var MAX_SPEED = 11800;
+
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function easeIn(a, b, t) { return a + (b - a) * t * t; }
+      function easeInOut(a, b, t) { return a + (b - a) * (-Math.cos(t * Math.PI) / 2 + 0.5); }
+      function increasePos(start, inc, max) {
+        var r = start + inc;
+        while (r >= max) r -= max;
+        while (r < 0) r += max;
+        return r;
+      }
+      function shade(hex, amt) {
+        var n = parseInt(hex.slice(1), 16);
+        var r = clamp((n >> 16) + amt, 0, 255);
+        var g = clamp(((n >> 8) & 255) + amt, 0, 255);
+        var b = clamp((n & 255) + amt, 0, 255);
+        return "rgb(" + r + "," + g + "," + b + ")";
+      }
+      function hash01(n) {
+        var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+        return x - Math.floor(x);
+      }
+
+      /* ---- Track: straights, curves and hills, looped ---- */
+      var segments = [];
+      var trackLength = 0;
+      function lastY() {
+        return segments.length === 0 ? 0 : segments[segments.length - 1].p2.world.y;
+      }
+      function addSegment(curve, y) {
+        var n = segments.length;
+        var seg = {
+          index: n,
+          curve: curve,
+          p1: { world: { y: lastY(), z: n * SEG_LEN }, camera: {}, screen: {} },
+          p2: { world: { y: y, z: (n + 1) * SEG_LEN }, camera: {}, screen: {} },
+          alt: Math.floor(n / RUMBLE) % 2,
+          sprite: null,
+          _frame: -1, _clip: R_H, _fog: 0
+        };
+        if (n > 14) {
+          if (n % 19 === 0) {
+            seg.sprite = { type: "billboard", offset: (Math.floor(n / 19) % 2 === 0 ? -2.6 : 2.6) };
+          } else if (n % 6 === 0) {
+            seg.sprite = { type: "pole", offset: (n % 12 === 0 ? -1.5 : 1.5) };
+          } else if (n % 9 === 4) {
+            seg.sprite = { type: "pillar", offset: (Math.floor(n / 9) % 2 === 0 ? 1.95 : -1.95) };
+          } else if (n % 13 === 7) {
+            seg.sprite = { type: "palm", offset: (Math.floor(n / 13) % 2 === 0 ? -2.1 : 2.1) };
+          }
+        }
+        segments.push(seg);
+      }
+      function addRoad(enter, hold, leave, curve, height) {
+        var startY = lastY();
+        var endY = startY + height * SEG_LEN;
+        var total = enter + hold + leave;
+        var n;
+        for (n = 0; n < enter; n++) {
+          addSegment(easeIn(0, curve, n / enter), easeInOut(startY, endY, n / total));
+        }
+        for (n = 0; n < hold; n++) {
+          addSegment(curve, easeInOut(startY, endY, (enter + n) / total));
+        }
+        for (n = 0; n < leave; n++) {
+          addSegment(easeInOut(curve, 0, n / leave), easeInOut(startY, endY, (enter + hold + n) / total));
+        }
+      }
+      /* ---- Circuit maps: palette, backdrop, roadside, curve pattern,
+         laps and AI pace. Top-3 finish unlocks the next one. ---- */
+      var MAPS = [
+        { name: "နီယွန်မြို့", en: "NEON CITY", laps: 3, ai: 0, backdrop: "city", sprite: "neon",
+          card: "linear-gradient(135deg,#3b1160,#8f1660 60%,#ff7a45)",
+          sky: ["#0d0526", "#33105c", "#8f1660", "#ff7a45"], sun: "#ff9a3d",
+          hill: "#2a1450", hill2: "#1c0d3d", ground: "#120b31", groundAlt: "#0e0828",
+          road: "#262640", roadAlt: "#202036", rumble1: "#ff2e88", rumble2: "#e8f6ff",
+          edge: "#38e1ff", lane: "#ffe98a", fog: "64,22,96", accent: "#38e1ff",
+          roads: [[24,20,24,0,0],[28,24,28,2,8],[28,24,28,-3,-8],[24,20,24,0,12],
+                  [34,28,34,4,-12],[28,24,28,-2,14],[28,24,28,3,-14],[24,20,24,-4,6],
+                  [24,20,24,4,-6],[24,28,24,0,0]] },
+        { name: "သဲကန္တာရ", en: "DESERT", laps: 3, ai: 130, backdrop: "dunes", sprite: "cactus",
+          card: "linear-gradient(135deg,#7c2d12,#ea580c 60%,#fbbf24)",
+          sky: ["#2563eb", "#38bdf8", "#bae6fd", "#fef3c7"], sun: "#fff7cc",
+          hill: "#d97706", hill2: "#b45309", ground: "#d9a45b", groundAlt: "#c98f3f",
+          road: "#4b4237", roadAlt: "#423a30", rumble1: "#dc2626", rumble2: "#f8fafc",
+          edge: "#fbbf24", lane: "#ffffff", fog: "254,243,199", accent: "#ea580c",
+          roads: [[30,30,30,0,0],[34,30,34,2,10],[34,30,34,-2,-10],[28,24,28,0,14],
+                  [38,32,38,3,-14],[30,26,30,-3,10],[30,26,30,2,-10],[26,22,26,-3,6],
+                  [26,22,26,3,-6],[28,32,28,0,0]] },
+        { name: "ကမ်းခြေ", en: "BEACH COAST", laps: 3, ai: 260, backdrop: "sea", sprite: "palm",
+          card: "linear-gradient(135deg,#0369a1,#06b6d4 60%,#fde68a)",
+          sky: ["#0284c7", "#38bdf8", "#a5f3fc", "#fef9c3"], sun: "#fffbe6",
+          hill: "#0e7490", hill2: "#155e75", ground: "#e7cf8f", groundAlt: "#dcc078",
+          road: "#3f4756", roadAlt: "#363e4c", rumble1: "#06b6d4", rumble2: "#f8fafc",
+          edge: "#ffffff", lane: "#fef08a", fog: "207,250,254", accent: "#06b6d4",
+          roads: [[26,22,26,0,0],[30,26,30,-3,8],[30,26,30,3,-8],[26,22,26,0,12],
+                  [34,28,34,-4,-12],[28,24,28,3,12],[28,24,28,-3,-12],[24,20,24,4,6],
+                  [24,20,24,-4,-6],[26,30,26,0,0]] },
+        { name: "တောအုပ်", en: "FOREST", laps: 3, ai: 390, backdrop: "forest", sprite: "pine",
+          card: "linear-gradient(135deg,#052e16,#15803d 60%,#a3e635)",
+          sky: ["#164e63", "#0e7490", "#67e8f9", "#ecfccb"], sun: "#fefce8",
+          hill: "#14532d", hill2: "#052e16", ground: "#2f6b2f", groundAlt: "#275c27",
+          road: "#3a3f3a", roadAlt: "#323732", rumble1: "#16a34a", rumble2: "#f8fafc",
+          edge: "#a3e635", lane: "#ffffff", fog: "220,252,231", accent: "#22c55e",
+          roads: [[24,20,24,0,0],[26,22,26,4,10],[26,22,26,-4,-10],[22,18,22,0,14],
+                  [30,24,30,5,-14],[24,20,24,-4,12],[24,20,24,4,-12],[22,18,22,-5,8],
+                  [22,18,22,5,-8],[24,26,24,0,0]] },
+        { name: "နှင်းတောင်", en: "SNOW PEAK", laps: 4, ai: 520, backdrop: "snow", sprite: "snowpine",
+          card: "linear-gradient(135deg,#1e3a8a,#38bdf8 60%,#f0f9ff)",
+          sky: ["#1e3a8a", "#2563eb", "#93c5fd", "#f0f9ff"], sun: "#ffffff",
+          hill: "#dbeafe", hill2: "#93c5fd", ground: "#e8f2fb", groundAlt: "#d7e7f7",
+          road: "#475569", roadAlt: "#3e4c61", rumble1: "#2563eb", rumble2: "#f8fafc",
+          edge: "#7dd3fc", lane: "#ffffff", fog: "240,249,255", accent: "#38bdf8",
+          roads: [[24,20,24,0,0],[26,22,26,-4,14],[26,22,26,4,-14],[22,18,22,0,18],
+                  [30,24,30,-5,-18],[24,20,24,4,14],[24,20,24,-4,-14],[22,18,22,5,8],
+                  [22,18,22,-5,-8],[24,26,24,0,0]] },
+        { name: "မီးတောင်", en: "VOLCANO", laps: 4, ai: 650, backdrop: "volcano", sprite: "rock",
+          card: "linear-gradient(135deg,#450a0a,#dc2626 60%,#fb923c)",
+          sky: ["#1c0505", "#450a0a", "#7f1d1d", "#ea580c"], sun: "#fdba74",
+          hill: "#3f1d16", hill2: "#290f0a", ground: "#3a241c", groundAlt: "#2f1c15",
+          road: "#33302e", roadAlt: "#2a2725", rumble1: "#f97316", rumble2: "#f8fafc",
+          edge: "#fb923c", lane: "#fde68a", fog: "69,10,10", accent: "#f97316",
+          roads: [[24,20,24,0,0],[24,20,24,5,12],[24,20,24,-5,-12],[22,18,22,0,16],
+                  [28,22,28,6,-16],[22,18,22,-5,12],[22,18,22,5,-12],[20,16,20,-6,8],
+                  [20,16,20,6,-8],[24,26,24,0,0]] }
+      ];
+      var selectedMap = Math.max(0, Math.min(raceUnlocked - 1, raceMapSel));
+      function curMap() { return MAPS[selectedMap]; }
+      function buildRaceTrack() {
+        segments = [];
+        curMap().roads.forEach(function (r) { addRoad(r[0], r[1], r[2], r[3], r[4]); });
+        trackLength = segments.length * SEG_LEN;
+      }
+      buildRaceTrack();
+      function findSegment(z) {
+        return segments[Math.floor(z / SEG_LEN) % segments.length];
+      }
+      function relDist(z) {
+        var d = (z - rPos) % trackLength;
+        return d < 0 ? d + trackLength : d;
+      }
+
+      /* ---- Weapons: RARE box grants a random one, briefly.
+         Every weapon has BOTH a short timer and limited ammo; when
+         either runs out there is no shooting until the next rare box. ---- */
+      var WEAPONS = {
+        none:    { icon: "🚫", name: "လက်နက်မရှိ", desc: "box စားမှ ပစ်ရ", color: "#8a7a5c" },
+        machine: { icon: "🔫", name: "စက်သေနတ်", desc: "ကျည် ၂၄ · ၆ စက္ကန့်", color: "#ffd60a", time: 6, ammo: 24 },
+        triple:  { icon: "✦", name: "သုံးချက်ပစ်", desc: "၉ ချက် · ၆ စက္ကန့်", color: "#a6ff4d", time: 6, ammo: 9 },
+        missile: { icon: "🚀", name: "ဒုံးကျည်", desc: "၃ လုံး · ၈ စက္ကန့်", color: "#ff8a3d", time: 8, ammo: 3 },
+        laser:   { icon: "⚡", name: "လေဆာ", desc: "၂၀ ချက် · ၅ စက္ကန့်", color: "#ff3d77", time: 5, ammo: 20 },
+        bomb:    { icon: "💣", name: "ဗုံး", desc: "၃ လုံး · ၈ စက္ကန့်", color: "#c792ff", time: 8, ammo: 3 }
+      };
+      var WEAPON_POOL = ["machine", "machine", "triple", "missile", "laser", "bomb"];
+
+      /* ---- Race state ---- */
+      var rState = "ready"; // ready(map select) | countdown | playing | paused | finished
+      var rPausedFrom = "playing";
+      var rPos = 0, rPlayerX = 0, rSpeed = 0, rTilt = 0;
+      var rProgress = 0; // player total race progress (grid is negative)
+      var rHealth = 100, rNitro = 0; // nitro starts EMPTY: pickup only
+      var rRaceTime = 0, rLap = 1, rLapStart = -1, rBestLap = 0, rLastLap = 0;
+      var rPosition = 8, rPrevPosition = 8, rFinishPos = 0;
+      var rCountdown = 0, rCountShown = 9, rGoTimer = 0;
+      var rPlayerDead = false, rRespawnTimer = 0, rLastDamageAt = -99;
+      var rTime = 0, rKills = 0;
+      var rCars = [], rBoxes = [], rNitros = [], rBullets = [];
+      var rCoinPickups = [], rRamps = []; // retired pickups, kept empty
+      var rParticles = [], rFloaters = [], rBeams = [];
+      var rWeapon = { id: "none", timeLeft: 0, ammo: 0 };
+      var rFireCd = 0, rMuzzle = 0, rShake = 0, rInvuln = 0, rDamageFlash = 0;
+      var PLAYER_MAX_X = 0.62; // outer lane centre: car stays on the road
+      var rJumpT = -1, rJumpH = 0;
+      var rEdgeTimer = 0;
+      var engineOsc = null, engineGain = null, engineFilter = null;
+      var rSkyOff = 0, rCityOff = 0, rFrameId = 0, rLastTs = 0, rHudTimer = 0;
+      var rInput = { left: false, right: false, fire: false, nitro: false, brake: false, drag: 0 };
+      var rStars = [];
+      for (var si = 0; si < 90; si++) {
+        rStars.push({ x: Math.random() * R_W, y: Math.random() * R_HORIZON * 0.75, r: 0.6 + Math.random() * 1.4, tw: Math.random() * 6.28 });
+      }
+
+      var racePosVal = document.getElementById("racePosVal");
+      var raceLapVal = document.getElementById("raceLapVal");
+      var raceSpeedVal = document.getElementById("raceSpeedVal");
+      var raceTimeVal = document.getElementById("raceTimeVal");
+      var raceHealthFill = document.getElementById("raceHealthFill");
+      var raceNitroFill = document.getElementById("raceNitroFill");
+      var raceWeaponName = document.getElementById("raceWeaponName");
+      var raceWeaponSub = document.getElementById("raceWeaponSub");
+      var raceWeaponPill = document.getElementById("raceWeaponPill");
+      var raceStatusEl = document.getElementById("raceStatus");
+      var raceBannerEl = document.getElementById("raceBanner");
+      var raceOverlayEl = document.getElementById("raceOverlay");
+      var raceOverlayTitle = document.getElementById("raceOverlayTitle");
+      var raceOverlayText = document.getElementById("raceOverlayText");
+      var raceStartBtn = document.getElementById("raceStartBtn");
+      var raceMapGridEl = document.getElementById("raceMapGrid");
+      var raceActionsEl = document.getElementById("raceOverlayActions");
+      var raceFireBtnEl = document.getElementById("raceFireBtn");
+      var raceNitroBtnEl = document.getElementById("raceNitroBtn");
+      var racePauseBtn = document.getElementById("racePauseBtn");
+      var rOverlayPrimaryFn = null;
+      var rBannerTimer = null;
+
+      function setRaceStatus(msg, cls) {
+        raceStatusEl.textContent = msg;
+        raceStatusEl.className = "status" + (cls ? " " + cls : "");
+      }
+      function showRaceBanner(html, ms) {
+        raceBannerEl.innerHTML = html;
+        raceBannerEl.classList.add("show");
+        clearTimeout(rBannerTimer);
+        rBannerTimer = setTimeout(function () {
+          raceBannerEl.classList.remove("show");
+        }, ms || 1500);
+      }
+      function fmtRaceTime(t) {
+        if (!t || t < 0) return "0:00.0";
+        var m = Math.floor(t / 60);
+        var sec = t - m * 60;
+        return m + ":" + (sec < 10 ? "0" : "") + sec.toFixed(1);
+      }
+      function updateRaceHud() {
+        racePosVal.textContent = rPosition + "/10";
+        raceLapVal.textContent = Math.min(rLap, curMap().laps) + "/" + curMap().laps;
+        raceSpeedVal.textContent = Math.round((rSpeed / MAX_SPEED) * 260);
+        raceTimeVal.textContent = fmtRaceTime(rRaceTime);
+        raceHealthFill.style.width = clamp(rHealth, 0, 100) + "%";
+        raceNitroFill.style.width = clamp(rNitro, 0, 100) + "%";
+        var w = WEAPONS[rWeapon.id];
+        raceWeaponName.textContent = w.icon + " " + w.name;
+        raceWeaponPill.style.borderColor = w.color;
+        if (rWeapon.id === "none") raceWeaponSub.textContent = w.desc;
+        else raceWeaponSub.textContent = "ကျည် " + rWeapon.ammo + " · " +
+          Math.max(0, Math.ceil(rWeapon.timeLeft)) + " စက္ကန့်";
+        raceFireBtnEl.classList.toggle("is-empty", rWeapon.id === "none");
+        raceNitroBtnEl.classList.toggle("is-empty", rNitro <= 0);
+      }
+      function updateRacePauseBtn() {
+        var paused = rState === "paused";
+        racePauseBtn.textContent = paused ? "▶" : "❚❚";
+        racePauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
+        var label = paused ? "ဆက်ဆော့မယ် · Resume" : "ရပ်မယ် · Pause";
+        racePauseBtn.setAttribute("aria-label", label);
+        racePauseBtn.title = label;
+      }
+
+      /* ---- Starting grid: player + 9 named AI rivals (10 cars) ---- */
+      var RIVAL_DEFS = [
+        { name: "Aung", color: "#ff3b30" }, { name: "Thura", color: "#ffb347" },
+        { name: "Nilar", color: "#ff3d77" }, { name: "Ko Ko", color: "#a6ff4d" },
+        { name: "May", color: "#c792ff" }, { name: "Zaw", color: "#2dd4bf" },
+        { name: "Hnin", color: "#ffd60a" }, { name: "Phyo", color: "#f2f2f2" },
+        { name: "Su", color: "#ff7a45" }
+      ];
+      var LANES = [-0.62, 0, 0.62];
+      // Grid slots behind the start/finish line (progress 0), two abreast.
+      // Player takes slot 8 (index 7): 7 rivals ahead, 2 behind.
+      var GRID_SLOTS = [
+        { p: -700, o: -0.42 }, { p: -1400, o: 0.42 }, { p: -2100, o: -0.42 },
+        { p: -2800, o: 0.42 }, { p: -3500, o: -0.42 }, { p: -4200, o: 0.42 },
+        { p: -4900, o: -0.42 }, { p: -5600, o: 0.42 }, { p: -6300, o: -0.42 },
+        { p: -7000, o: 0.42 }
+      ];
+      var PLAYER_SLOT = 7;
+      function modTrack(z) {
+        var r = z % trackLength;
+        return r < 0 ? r + trackLength : r;
+      }
+      function setupGrid() {
+        rCars = [];
+        var ri = 0;
+        GRID_SLOTS.forEach(function (slot, idx) {
+          if (idx === PLAYER_SLOT) return;
+          var def = RIVAL_DEFS[ri++];
+          // Front of grid is quicker; later maps raise the whole field.
+          var skill = 1 - idx * 0.011 + (Math.random() - 0.5) * 0.02;
+          rCars.push({
+            name: def.name, color: def.color, type: idx % 2 ? "car" : "sport",
+            progress: slot.p, z: modTrack(slot.p), offset: slot.o,
+            targetOffset: slot.o, laneTimer: 2 + Math.random() * 4,
+            speed: 0, launchDelay: idx * 0.07 + Math.random() * 0.18,
+            maxSpeed: (10150 + curMap().ai + (4 - idx) * 80) * skill,
+            hp: 4, maxHp: 4, w: 0.37, phase: Math.random() * 6.28,
+            flash: 0, dead: false, respawnTimer: 0, invuln: 0,
+            finished: false, finishTime: 0, sx: R_W / 2, sy: R_HORIZON, sw: 30
+          });
+        });
+        rProgress = GRID_SLOTS[PLAYER_SLOT].p;
+        rPlayerX = GRID_SLOTS[PLAYER_SLOT].o;
+        rPos = modTrack(rProgress);
+        rPosition = PLAYER_SLOT + 1;
+        rPrevPosition = rPosition;
+      }
+      /* Pickups fixed around the circuit, once per lap.
+         Weapon boxes are RARE: only 2 per lap. Nitro canisters: 6. */
+      function setupPickups() {
+        var laneShift = selectedMap % 3;
+        rBoxes = [0.20, 0.62].map(function (frac, i) {
+          var z = frac * trackLength;
+          return { z: z, nextProgress: z, offset: LANES[(i * 2 + laneShift) % 3],
+            phase: i * 2.1, taken: false, sx: R_W / 2, sy: R_HORIZON, sw: 30 };
+        });
+        rNitros = [0.07, 0.24, 0.40, 0.56, 0.72, 0.88].map(function (frac, i) {
+          var z = frac * trackLength;
+          return { z: z, nextProgress: z, offset: LANES[(i + laneShift) % 3],
+            phase: i * 1.3, taken: false, sx: R_W / 2, sy: R_HORIZON, sw: 30 };
+        });
+        rCoinPickups = [];
+        rRamps = [];
+      }
+      function getStandings() {
+        var total = curMap().laps * trackLength;
+        function key(progress, finished, finishTime) {
+          return finished ? total * 2 - finishTime * 1000 : progress;
+        }
+        var list = rCars.map(function (car) {
+          return { name: car.name, color: car.color,
+            sortKey: key(car.progress, car.finished, car.finishTime),
+            isPlayer: false, dead: car.dead, finished: car.finished };
+        });
+        list.push({ name: "မင်း", color: "#1287d8",
+          sortKey: key(rProgress, rState === "finished", rRaceTime),
+          isPlayer: true, dead: rPlayerDead, finished: rState === "finished" });
+        list.sort(function (a, b) { return b.sortKey - a.sortKey; });
+        return list;
+      }
+      function computePosition() {
+        var pos = 1;
+        rCars.forEach(function (car) { if (car.progress > rProgress) pos += 1; });
+        return pos;
+      }
+
+      /* ---- Effects ---- */
+      function burstScreen(x, y, color, n, power) {
+        if (reducedMotion) n = Math.min(n, 6);
+        for (var i = 0; i < n && rParticles.length < 420; i++) {
+          var a = Math.random() * Math.PI * 2;
+          var sp = (0.4 + Math.random()) * (power || 260);
+          rParticles.push({
+            x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70,
+            life: 0.45 + Math.random() * 0.75, age: 0,
+            size: 2 + Math.random() * 5,
+            color: Math.random() < 0.22 ? "#ffffff" : color,
+            grav: 520, ring: false
+          });
+        }
+      }
+      function ringScreen(x, y, color, maxR) {
+        rParticles.push({
+          x: x, y: y, vx: 0, vy: 0, life: 0.42, age: 0,
+          size: maxR || 90, color: color, grav: 0, ring: true
+        });
+      }
+      function raceFloater(x, y, text, color) {
+        rFloaters.push({ x: x, y: y, text: text, color: color, age: 0 });
+      }
+      /* ---- Weapons in action ---- */
+      function setWeaponNone(msg) {
+        rWeapon = { id: "none", timeLeft: 0, ammo: 0 };
+        if (msg) setRaceStatus(msg);
+        updateRaceHud();
+      }
+      function giveRandomWeapon() {
+        var id = WEAPON_POOL[Math.floor(Math.random() * WEAPON_POOL.length)];
+        if (id === rWeapon.id) {
+          id = WEAPON_POOL[Math.floor(Math.random() * WEAPON_POOL.length)];
+        }
+        var w = WEAPONS[id];
+        rWeapon = { id: id, timeLeft: w.time || 0, ammo: w.ammo || 0 };
+        showRaceBanner(w.icon + " " + w.name + " ရပြီ!<small>" + w.desc + "</small>", 1500);
+        setRaceStatus("📦 " + w.name + " ရပြီ — ခဏပဲ ရမယ်၊ FIRE ဖိပြီး ပစ်!", "good");
+        raceFloater(R_W / 2, R_H - 300, w.icon + " " + w.name + "!", w.color);
+        rShake = Math.max(rShake, 5);
+        sfx("pickup");
+        buzz([35, 40, 35, 40, 70]);
+        burstScreen(R_W / 2, R_H - 170, w.color, 42, 340);
+        ringScreen(R_W / 2, R_H - 150, w.color, 140);
+        updateRaceHud();
+      }
+      function nearestCarAhead(maxDz) {
+        var bestCar = null, bestDz = maxDz || 11500;
+        rCars.forEach(function (car) {
+          if (car.dead || car.finished) return;
+          var dz = car.progress - rProgress;
+          if (dz > 200 && dz < bestDz) { bestDz = dz; bestCar = car; }
+        });
+        return bestCar;
+      }
+      function addBullet(kind, offset, vx, vzRel, dmg) {
+        rBullets.push({
+          kind: kind, progress: rProgress + 320,
+          z: modTrack(rProgress + 320),
+          offset: offset, vx: vx, vzRel: vzRel, dmg: dmg,
+          age: 0, target: null, sx: R_W / 2, sy: R_H - 180, sw: 8
+        });
+        return rBullets[rBullets.length - 1];
+      }
+      function spendAmmo() {
+        if (!WEAPONS[rWeapon.id].ammo) return;
+        rWeapon.ammo -= 1;
+        if (rWeapon.ammo <= 0) {
+          setWeaponNone("ကျည်ကုန်ပြီ — နောက် box ရှားရှားပါးပါး စောင့်ပါ");
+        } else {
+          updateRaceHud();
+        }
+      }
+      function raceShoot() {
+        if (rState !== "playing" || rPlayerDead || rFireCd > 0) return;
+        var id = rWeapon.id;
+        // No weapon box yet (or it ran out): FIRE does nothing but hint.
+        if (id === "none") {
+          rFireCd = 0.4;
+          setRaceStatus("📦 လက်နက် မရှိပါ — box ရှားတယ်၊ တွေ့ရင် စားပြီး ပစ်");
+          buzz(8);
+          return;
+        }
+        rMuzzle = 0.07;
+        if (id === "machine") {
+          rFireCd = 0.11;
+          var side = (rKills + rBullets.length) % 2 === 0 ? -0.15 : 0.15;
+          addBullet("bullet", rPlayerX + side, 0, 9200, 1);
+          sfx("machine");
+          spendAmmo();
+        } else if (id === "triple") {
+          rFireCd = 0.3;
+          addBullet("bullet", rPlayerX, -0.62, 8800, 1);
+          addBullet("bullet", rPlayerX, 0, 9200, 1);
+          addBullet("bullet", rPlayerX, 0.62, 8800, 1);
+          sfx("shoot");
+          spendAmmo();
+        } else if (id === "missile") {
+          rFireCd = 0.55;
+          var m = addBullet("missile", rPlayerX, 0, 5200, 3);
+          m.target = nearestCarAhead(11500);
+          sfx("missile");
+          buzz(25);
+          spendAmmo();
+        } else if (id === "laser") {
+          rFireCd = 0.14;
+          rBeams.push({ offset: rPlayerX, t: 0.1 });
+          var hitAny = false;
+          rCars.slice().forEach(function (car) {
+            if (car.dead || car.finished) return;
+            var dz = car.progress - rProgress;
+            if (dz > 200 && dz < 10500 && Math.abs(car.offset - rPlayerX) < 0.34) {
+              hitAny = true;
+              damageCar(car, 1);
+            }
+          });
+          if (hitAny) buzz(12);
+          sfx("laser");
+          spendAmmo();
+        } else if (id === "bomb") {
+          rFireCd = 0.7;
+          addBullet("bomb", rPlayerX, 0, 4300, 4);
+          sfx("bomb");
+          buzz(30);
+          spendAmmo();
+        }
+      }
+      function damageCar(car, dmg) {
+        if (car.dead || car.finished) return;
+        car.hp -= dmg;
+        car.flash = 0.12;
+        car.speed *= 0.82; // hits slow rivals even before they blow up
+        burstScreen(car.sx, car.sy - car.sw * 0.3, "#ffb347", 8, 200);
+        if (car.hp <= 0) explodeCar(car);
+      }
+      function explodeCar(car) {
+        if (car.dead) return;
+        car.dead = true;
+        car.respawnTimer = 3.5; // respawns here, having lost time/places
+        car.speed = 0;
+        rKills += 1;
+        burstScreen(car.sx, car.sy - car.sw * 0.32, "#ff7a45", 34, 340);
+        burstScreen(car.sx, car.sy - car.sw * 0.32, "#ffd60a", 20, 240);
+        burstScreen(car.sx, car.sy - car.sw * 0.32, "#555f6e", 14, 150);
+        ringScreen(car.sx, car.sy - car.sw * 0.32, "#ffb347", Math.max(50, car.sw * 0.9));
+        sfx("explosion");
+        if (car.progress - rProgress < 4200) { rShake = Math.max(rShake, 7); buzz(60); }
+        raceFloater(car.sx, car.sy - car.sw * 0.8, "💥 " + car.name, "#ffd60a");
+        setRaceStatus("💥 " + car.name + " ပျက်သွားပြီ — ၃ စက္ကန့်ကြာ ပြန်ပေါ်မယ်", "good");
+        showRaceBanner("💥 " + car.name + " ကို ဖျက်ပြီ!", 1300);
+      }
+      function destroyPlayer() {
+        if (rPlayerDead || rState !== "playing") return;
+        rPlayerDead = true;
+        rRespawnTimer = 3;
+        rHealth = 0;
+        rSpeed = 0;
+        setWeaponNone(null);
+        burstScreen(R_W / 2, R_H - 150, "#ff7a45", 60, 420);
+        burstScreen(R_W / 2, R_H - 150, "#ffd60a", 34, 300);
+        ringScreen(R_W / 2, R_H - 150, "#ff3d77", 190);
+        rShake = 16;
+        sfx("explosion");
+        buzz([160, 70, 260]);
+        setRaceStatus("💥 ကားပျက်သွားပြီ — ၃ စက္ကန့်ကြာ လမ်းပေါ် ပြန်ပေါ်မယ်", "over");
+        showRaceBanner("💥 ပျက်သွားပြီ!<small>ပြန်ပေါ်လာမယ်…</small>", 1600);
+        updateRaceHud();
+      }
+
+      /* ---- Race lifecycle ---- */
+      function raceReset() {
+        buildRaceTrack();
+        rSpeed = 0; rTilt = 0;
+        rHealth = 100; rNitro = 0; // nitro EMPTY until a canister pickup
+        rRaceTime = 0; rLap = 1; rLapStart = -1; rBestLap = 0; rLastLap = 0;
+        rFinishPos = 0; rCountdown = 0; rCountShown = 9; rGoTimer = 0;
+        rPlayerDead = false; rRespawnTimer = 0; rLastDamageAt = -99;
+        rKills = 0;
+        rBullets = []; rParticles = []; rFloaters = []; rBeams = [];
+        rWeapon = { id: "none", timeLeft: 0, ammo: 0 };
+        rFireCd = 0; rMuzzle = 0; rShake = 0; rInvuln = 0; rDamageFlash = 0;
+        rJumpT = -1; rJumpH = 0; rEdgeTimer = 0;
+        rInput = { left: false, right: false, fire: false, nitro: false, brake: false, drag: 0 };
+        setupGrid();
+        setupPickups();
+        updateRaceHud();
+        updateRacePauseBtn();
+      }
+      /* Overlay builder: primary button + optional secondary actions.
+         Restart appears ONLY here (pause / finish), never beside FIRE. */
+      function raceShowOverlay(title, html, primaryText, primaryFn, actions) {
+        raceOverlayTitle.textContent = title;
+        raceOverlayText.innerHTML = html;
+        raceStartBtn.textContent = primaryText;
+        rOverlayPrimaryFn = primaryFn;
+        raceActionsEl.innerHTML = "";
+        (actions || []).forEach(function (a) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "race-action-btn";
+          btn.textContent = a.label;
+          btn.addEventListener("click", function () {
+            ensureAudio(); sfx("click"); buzz(10); a.fn();
+          });
+          raceActionsEl.appendChild(btn);
+        });
+        raceOverlayEl.hidden = false;
+      }
+      function showMapSelect() {
+        rState = "ready";
+        raceReset();
+        raceMapGridEl.hidden = false;
+        raceMapGridEl.innerHTML = "";
+        MAPS.forEach(function (map, idx) {
+          var locked = idx >= raceUnlocked;
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "race-map-btn" + (idx === selectedMap ? " selected" : "") +
+            (locked ? " locked" : "");
+          btn.style.background = map.card;
+          btn.disabled = locked;
+          btn.setAttribute("aria-label", map.name + " " + map.en +
+            (locked ? " · ပိတ်ထားသည်" : " · " + map.laps + " ပတ်"));
+          var sub = locked
+            ? "🔒 ရှေ့ map မှာ 1/2/3 ရမှ ပွင့်မယ်"
+            : map.en + " · " + map.laps + " ပတ်" +
+              (raceBestPos[idx] ? " · အကောင်းဆုံး အဆင့် " + raceBestPos[idx] : "");
+          btn.innerHTML = '<span class="m-name">' + (idx + 1) + ". " + map.name + "</span>" +
+            '<span class="m-sub">' + sub + "</span>";
+          btn.addEventListener("click", function () {
+            selectedMap = idx;
+            raceMapSel = idx;
+            savePrefs();
+            ensureAudio(); sfx("click"); buzz(10);
+            showMapSelect();
+          });
+          raceMapGridEl.appendChild(btn);
+        });
+        var map = curMap();
+        raceShowOverlay("RACING",
+          "🏎️ <b>၁၀ စီး</b> ပြိုင်မယ် · " + map.name + " " + map.laps + " ပတ်<br>" +
+          "📦 လက်နက် box ရှားတယ် · 🔥 Nitro က canister စားမှ ရမယ်<br>" +
+          "🏆 <b>1 / 2 / 3</b> ရမှ နောက် map ပွင့်မယ်",
+          "▶ " + map.name + " ပြိုင်မယ်",
+          function () { raceStart(); },
+          []);
+        setRaceStatus("Map ရွေးပြီး ပြိုင်ပါ — အဆင့် 8/10 က စမယ်");
+        updateRacePauseBtn();
+      }
+      /* Engine hum: pitch follows speed (created on the start tap). */
+      function startEngine() {
+        ensureAudio();
+        if (!audioCtx || engineOsc) return;
+        try {
+          engineOsc = audioCtx.createOscillator();
+          engineOsc.type = "sawtooth";
+          engineOsc.frequency.value = 55;
+          engineFilter = audioCtx.createBiquadFilter();
+          engineFilter.type = "lowpass";
+          engineFilter.frequency.value = 420;
+          engineGain = audioCtx.createGain();
+          engineGain.gain.value = 0;
+          engineOsc.connect(engineFilter);
+          engineFilter.connect(engineGain);
+          engineGain.connect(audioCtx.destination);
+          engineOsc.start();
+        } catch (e) { engineOsc = null; }
+      }
+      function updateEngine() {
+        if (!engineOsc || !audioCtx) return;
+        var on = soundOn && currentScreen === "race" &&
+          (rState === "playing" || rState === "countdown");
+        var sp = clamp(rSpeed / MAX_SPEED, 0, 1.25);
+        var t = audioCtx.currentTime;
+        engineOsc.frequency.setTargetAtTime(52 + sp * 168, t, 0.08);
+        engineFilter.frequency.setTargetAtTime(360 + sp * 900, t, 0.1);
+        engineGain.gain.setTargetAtTime(on ? 0.012 + sp * 0.026 : 0, t, 0.09);
+      }
+      function raceStart() {
+        ensureAudio();
+        startEngine();
+        raceMapGridEl.hidden = true;
+        raceReset();
+        rState = "countdown";
+        rCountdown = 3.6;
+        rCountShown = 9;
+        raceOverlayEl.hidden = true;
+        setRaceStatus("🏁 " + curMap().name + " · " + curMap().laps +
+          " ပတ် · ၁၀ စီး — အဆင့် 8/10 က စမယ်");
+        buzz(30);
+        updateRacePauseBtn();
+        updateRaceHud();
+      }
+      function finishRace() {
+        if (rState === "finished") return;
+        rState = "finished";
+        var ahead = 0;
+        rCars.forEach(function (car) {
+          if (car.finished || car.progress >= curMap().laps * trackLength) ahead += 1;
+        });
+        rFinishPos = ahead + 1;
+        rPosition = rFinishPos;
+        var idx = selectedMap;
+        var prevBest = raceBestPos[idx];
+        if (!prevBest || rFinishPos < prevBest) raceBestPos[idx] = rFinishPos;
+        var unlockedNow = false;
+        if (rFinishPos <= 3 && idx + 1 < MAPS.length && raceUnlocked < idx + 2) {
+          raceUnlocked = idx + 2;
+          unlockedNow = true;
+        }
+        savePrefs();
+        sfx(rFinishPos <= 3 ? "level" : "over");
+        buzz(rFinishPos <= 3 ? [60, 60, 60, 60, 160] : [120, 80, 200]);
+        var medal = rFinishPos === 1 ? "🥇" : rFinishPos === 2 ? "🥈" :
+          rFinishPos === 3 ? "🥉" : "🏁";
+        var unlockMsg;
+        if (unlockedNow) {
+          unlockMsg = "🔓 <b>" + MAPS[idx + 1].name + "</b> map အသစ် ပွင့်သွားပြီ!";
+        } else if (rFinishPos <= 3 && idx + 1 >= MAPS.length) {
+          unlockMsg = "👑 Map အားလုံး ပြီးပြီ — ချန်ပီယံ!";
+        } else if (rFinishPos <= 3) {
+          unlockMsg = "🏆 Podium ရပြီ!";
+        } else {
+          unlockMsg = "🔒 1/2/3 မရလို့ နောက် map မပွင့်ပါ — ပြန်ကြိုးစားပါ";
+        }
+        raceMapGridEl.hidden = true;
+        var actions = [
+          { label: "↻ ပြန်ပြိုင်မယ်", fn: function () { raceStart(); } },
+          { label: "🗺️ Map ရွေးမယ်", fn: function () { showMapSelect(); } }
+        ];
+        var primaryText = "↻ ပြန်ပြိုင်မယ်";
+        var primaryFn = function () { raceStart(); };
+        if (rFinishPos <= 3 && idx + 1 < MAPS.length) {
+          primaryText = "▶ နောက် Map: " + MAPS[idx + 1].name;
+          primaryFn = function () {
+            selectedMap = idx + 1;
+            raceMapSel = selectedMap;
+            savePrefs();
+            raceStart();
+          };
+          actions = [
+            { label: "↻ ဒီ Map ပြန်ပြိုင်", fn: function () { raceStart(); } },
+            { label: "🗺️ Map ရွေးမယ်", fn: function () { showMapSelect(); } }
+          ];
+        }
+        raceShowOverlay(medal + " အဆင့် " + rFinishPos + " / 10",
+          '<span class="big-score">' + curMap().name + " · " + curMap().laps + " ပတ်</span><br>" +
+          "⏱️ စုစုပေါင်း " + fmtRaceTime(rRaceTime) +
+          (rBestLap ? " · အမြန်ဆုံး ပတ် " + fmtRaceTime(rBestLap) : "") + "<br>" +
+          "💥 ပြိုင်ဘက် " + rKills + " စီး ဖျက်ခဲ့တယ်<br>" + unlockMsg,
+          primaryText, primaryFn, actions);
+        setRaceStatus(medal + " ပြီးပြီ — အဆင့် " + rFinishPos + "/10",
+          rFinishPos <= 3 ? "good" : "over");
+        updateRaceHud();
+        updateRacePauseBtn();
+      }
+      function raceSetPaused(value, silent) {
+        if (value && (rState === "playing" || rState === "countdown")) {
+          rPausedFrom = rState;
+          rState = "paused";
+          raceMapGridEl.hidden = true;
+          raceShowOverlay("❚❚ PAUSED",
+            curMap().name + " · ပတ် " + Math.min(rLap, curMap().laps) + "/" + curMap().laps +
+            " · အဆင့် " + rPosition + "/10<br>ခဏရပ်ထားသည်",
+            "▶ ဆက်ပြိုင်မယ်",
+            function () { raceSetPaused(false); },
+            [
+              { label: "↻ အစက ပြန်စ", fn: function () { raceStart(); } },
+              { label: "🗺️ Map ရွေးမယ်", fn: function () { showMapSelect(); } }
+            ]);
+          setRaceStatus("ခဏရပ်ထားသည်");
+        } else if (!value && rState === "paused") {
+          rState = rPausedFrom;
+          raceOverlayEl.hidden = true;
+          setRaceStatus(rState === "countdown" ? "အသင့်ပြင်…" :
+            "ဆက်ပြိုင်နေပြီ — အဆင့် " + rPosition + "/10");
+        } else {
+          return;
+        }
+        updateRacePauseBtn();
+        if (!silent) { sfx("click"); buzz(10); }
+      }
+      function updateCountdown(dt) {
+        rTime += dt;
+        rCountdown -= dt;
+        var shown = Math.ceil(rCountdown - 0.6); // 3,2,1 then GO
+        if (shown !== rCountShown && shown >= 1 && shown <= 3) {
+          rCountShown = shown;
+          sfx("click");
+          buzz(25);
+        }
+        if (rCountdown <= 0.6) {
+          rState = "playing";
+          rRaceTime = 0;
+          rGoTimer = 0.9;
+          showRaceBanner("🟢 GO!<small>ပြိုင်ပြီ!</small>", 1100);
+          setRaceStatus("🟢 GO! ရှေ့က ကားတွေကို ကျော်ပြီး 1/2/3 ဝင်အောင် မောင်း!");
+          sfx("level");
+          buzz([40, 40, 120]);
+          updateRacePauseBtn();
+        }
+        updateRaceHud();
+      }
+      /* ---- Race update ---- */
+      function updateRivals(dt) {
+        var total = curMap().laps * trackLength;
+        rCars.forEach(function (car) {
+          car.flash = Math.max(0, car.flash - dt);
+          car.invuln = Math.max(0, car.invuln - dt);
+          if (car.dead) {
+            car.respawnTimer -= dt;
+            if (car.respawnTimer <= 0) {
+              car.dead = false;
+              car.hp = car.maxHp;
+              car.speed = 2800;
+              car.invuln = 1.5;
+              if (Math.abs(car.progress - rProgress) < 9000) {
+                setRaceStatus("↩️ " + car.name + " လမ်းပေါ် ပြန်ပေါ်လာပြီ");
+              }
+            }
+            return;
+          }
+          if (car.launchDelay > 0) {
+            car.launchDelay -= dt;
+            car.speed = 0;
+            return;
+          }
+          var seg = findSegment(car.z);
+          var target = car.maxSpeed * (1 - Math.min(0.22, Math.abs(seg.curve) * 0.035));
+          // Mild rubber-banding keeps the pack close; skill still matters.
+          var gap = car.progress - rProgress;
+          if (gap > 26000) target *= 0.94;
+          else if (gap > 14000) target *= 0.97;
+          else if (gap < -26000) target *= 1.06;
+          else if (gap < -14000) target *= 1.03;
+          if (car.finished) target = Math.min(target, 5200);
+          // Avoid running into the car ahead: shift lane / lift off.
+          var blocked = false;
+          rCars.forEach(function (other) {
+            if (other === car || other.dead) return;
+            var dz = other.progress - car.progress;
+            if (dz > 0 && dz < 1100 && Math.abs(other.offset - car.offset) < 0.42) {
+              blocked = true;
+              car.targetOffset = clamp(car.offset + (car.offset >= other.offset ? 0.55 : -0.55), -0.62, 0.62);
+            }
+          });
+          var pdz = rProgress - car.progress;
+          if (!rPlayerDead && pdz > 0 && pdz < 1100 &&
+              Math.abs(rPlayerX - car.offset) < 0.42) {
+            blocked = true;
+            car.targetOffset = clamp(car.offset + (car.offset >= rPlayerX ? 0.55 : -0.55), -0.62, 0.62);
+          }
+          if (blocked) target *= 0.88;
+          if (car.speed < target) car.speed = Math.min(target, car.speed + dt * 3300);
+          else car.speed = Math.max(target, car.speed - dt * 5200);
+          car.progress += dt * car.speed;
+          car.z = modTrack(car.progress);
+          car.laneTimer -= dt;
+          if (car.laneTimer <= 0) {
+            car.laneTimer = 2.5 + Math.random() * 4.5;
+            if (!blocked) car.targetOffset = LANES[Math.floor(Math.random() * 3)] +
+              (Math.random() - 0.5) * 0.14;
+          }
+          car.offset += clamp(car.targetOffset - car.offset, -1, 1) * dt * 0.85;
+          car.offset = clamp(car.offset, -0.68, 0.68);
+          if (!car.finished && car.progress >= total) {
+            car.finished = true;
+            car.finishTime = rRaceTime;
+            if (rState === "playing") {
+              setRaceStatus("🏁 " + car.name + " ပန်းဝင်သွားပြီ");
+            }
+          }
+        });
+      }
+      function updatePickups() {
+        // Rare weapon boxes: 2 per lap, gone once taken until next lap.
+        rBoxes.forEach(function (box) {
+          while (box.nextProgress < rProgress - 800) box.nextProgress += trackLength;
+          if (!rPlayerDead &&
+              Math.abs(box.nextProgress - rProgress) < 560 &&
+              Math.abs(box.offset - rPlayerX) < 0.58) {
+            box.nextProgress += trackLength;
+            giveRandomWeapon();
+          }
+        });
+        // Nitro canisters: the ONLY way to fill nitro.
+        rNitros.forEach(function (can) {
+          while (can.nextProgress < rProgress - 800) can.nextProgress += trackLength;
+          if (!rPlayerDead &&
+              Math.abs(can.nextProgress - rProgress) < 560 &&
+              Math.abs(can.offset - rPlayerX) < 0.58) {
+            can.nextProgress += trackLength;
+            var wasEmpty = rNitro <= 0;
+            rNitro = clamp(rNitro + 48, 0, 100);
+            raceFloater(R_W / 2, R_H - 300, "🔥 NITRO +" + (wasEmpty ? "ရပြီ!" : "48"), "#38e1ff");
+            setRaceStatus("🔥 Nitro ရပြီ — NITRO ဖိပြီး မြန်အောင်လုပ်!", "good");
+            burstScreen(R_W / 2, R_H - 160, "#38e1ff", 26, 300);
+            ringScreen(R_W / 2, R_H - 150, "#38e1ff", 120);
+            sfx("pickup");
+            buzz([30, 40, 60]);
+            updateRaceHud();
+          }
+        });
+      }
+      function updateBullets(dt) {
+        rBullets.forEach(function (b) {
+          b.age += dt;
+          if (b.kind === "missile") {
+            b.vzRel = Math.min(9800, b.vzRel + dt * 6200);
+            if (!b.target || b.target.dead) b.target = nearestCarAhead(11500);
+            if (b.target) {
+              b.vx += clamp(b.target.offset - b.offset, -1, 1) * dt * 3.4;
+              b.vx = clamp(b.vx, -1.5, 1.5);
+            }
+            if (Math.random() < 0.8) {
+              rParticles.push({
+                x: b.sx, y: b.sy, vx: (Math.random() - 0.5) * 40, vy: 60 + Math.random() * 60,
+                life: 0.5, age: 0, size: 4 + Math.random() * 4, color: "#cfd8e3", grav: -40, ring: false
+              });
+            }
+          }
+          b.offset += b.vx * dt;
+          b.progress += dt * (rSpeed + b.vzRel);
+          b.z = modTrack(b.progress);
+          if (b.kind === "bomb" && b.age >= 0.78) {
+            b.age = 99;
+            burstScreen(b.sx, b.sy, "#c792ff", 36, 380);
+            burstScreen(b.sx, b.sy, "#ff7a45", 26, 300);
+            ringScreen(b.sx, b.sy, "#c792ff", 150);
+            sfx("explosion");
+            if (b.progress - rProgress < 5200) { rShake = Math.max(rShake, 8); buzz(70); }
+            rCars.slice().forEach(function (car) {
+              if (car.dead || car.finished) return;
+              if (Math.abs(car.progress - b.progress) < 1250 &&
+                  Math.abs(car.offset - b.offset) < 1.0) {
+                damageCar(car, b.dmg);
+              }
+            });
+            return;
+          }
+          if (b.kind === "bomb") return;
+          for (var i = 0; i < rCars.length; i++) {
+            var car = rCars[i];
+            if (car.dead || car.finished) continue;
+            if (Math.abs(b.progress - car.progress) < 430 &&
+                Math.abs(b.offset - car.offset) < car.w / 2 + 0.10) {
+              b.age = 99;
+              if (b.kind === "missile") {
+                burstScreen(car.sx, car.sy - car.sw * 0.32, "#ff8a3d", 30, 360);
+                ringScreen(car.sx, car.sy - car.sw * 0.32, "#ff8a3d", Math.max(60, car.sw));
+                sfx("explosion");
+                rShake = Math.max(rShake, 5);
+                buzz(45);
+                rCars.slice().forEach(function (other) {
+                  if (other !== car && !other.dead && !other.finished &&
+                      Math.abs(other.progress - car.progress) < 900 &&
+                      Math.abs(other.offset - car.offset) < 0.8) {
+                    damageCar(other, 1);
+                  }
+                });
+              }
+              damageCar(car, b.dmg);
+              break;
+            }
+          }
+        });
+        rBullets = rBullets.filter(function (b) {
+          return b.age <= 2.4 && b.progress - rProgress > -800 &&
+            b.progress - rProgress < 16500;
+        });
+      }
+      function updateRace(dt) {
+        rTime += dt;
+        rRaceTime += dt;
+        rGoTimer = Math.max(0, rGoTimer - dt);
+        var playerSegment = findSegment(rPos + PLAYER_Z);
+        var speedPercent = rSpeed / MAX_SPEED;
+        var steer = rPlayerDead ? 0 :
+          clamp((rInput.right ? 1 : 0) - (rInput.left ? 1 : 0) + rInput.drag, -1, 1);
+        rTilt = lerp(rTilt, steer, Math.min(1, dt * 9));
+
+        // Player respawn: race continues, rivals keep going.
+        if (rPlayerDead) {
+          rRespawnTimer -= dt;
+          if (Math.random() < 0.35) {
+            rParticles.push({
+              x: R_W / 2 + (Math.random() - 0.5) * 110, y: R_H - 170,
+              vx: (Math.random() - 0.5) * 36, vy: -70 - Math.random() * 70,
+              life: 1.1, age: 0, size: 7 + Math.random() * 9,
+              color: "#4b5568", grav: -60, ring: false
+            });
+          }
+          if (rRespawnTimer <= 0) {
+            rPlayerDead = false;
+            rHealth = 100;
+            rSpeed = 2600;
+            rInvuln = 2.5;
+            rPlayerX = clamp(rPlayerX, -0.4, 0.4);
+            showRaceBanner("↩️ ပြန်ပေါ်လာပြီ!<small>ဆက်ပြိုင်!</small>", 1300);
+            setRaceStatus("↩️ လမ်းပေါ် ပြန်ပေါ်လာပြီ — အဆင့် " + rPosition + "/10", "good");
+            sfx("spawn");
+            buzz(40);
+          }
+        }
+
+        var atEdge = Math.abs(rPlayerX) > PLAYER_MAX_X - 0.04;
+        // Nitro: pickup-only fuel, drains while boosting, never refills itself.
+        var nitroActive = !rPlayerDead && rInput.nitro && rNitro > 0 && !rInput.brake;
+        if (nitroActive) {
+          rNitro = Math.max(0, rNitro - dt * 34);
+          if (rNitro <= 0) setRaceStatus("🔥 Nitro ကုန်ပြီ — canister နောက်တစ်ခု ရှာပါ");
+          if (Math.random() < 0.65) {
+            burstScreen(R_W / 2 + (Math.random() - 0.5) * 90, R_H - 52, "#38e1ff", 2, 130);
+          }
+        }
+        var target = 0;
+        if (!rPlayerDead) {
+          target = rInput.brake ? 3200 : (nitroActive ? 13100 : 10300);
+          target -= Math.abs(playerSegment.curve) * 170; // sharp curves cost speed
+          if (atEdge) target = Math.min(target, 7600);
+        }
+        if (rSpeed < target) {
+          rSpeed = Math.min(target, rSpeed + dt * (nitroActive ? 6200 : 3600));
+        } else {
+          rSpeed = Math.max(target, rSpeed - dt * (rInput.brake ? 11500 : 5400));
+        }
+
+        var dx = dt * 2.35 * (0.32 + 0.68 * speedPercent);
+        var rawX = rPlayerX + dx * steer -
+          dx * speedPercent * playerSegment.curve * 0.15;
+        var grinding = Math.abs(rawX) > PLAYER_MAX_X && !rPlayerDead;
+        rPlayerX = clamp(rawX, -PLAYER_MAX_X, PLAYER_MAX_X); // never off-road
+        rEdgeTimer = Math.max(0, rEdgeTimer - dt);
+        if (grinding && rSpeed > 2200) {
+          rShake = Math.max(rShake, 2.6);
+          if (rEdgeTimer <= 0) { buzz(16); rEdgeTimer = 0.28; }
+          if (Math.random() < 0.6) {
+            burstScreen(R_W / 2 + Math.sign(rPlayerX) * 104, R_H - 56, "#c9b48a", 2, 130);
+          }
+        }
+
+        var prevProgress = rProgress;
+        rProgress += dt * rSpeed;
+        rPos = modTrack(rProgress);
+        rSkyOff += playerSegment.curve * speedPercent * dt * 1.6;
+        rCityOff += playerSegment.curve * speedPercent * dt * 26 + dt * speedPercent * 7;
+
+        // Lap timing + finish line
+        if (rLapStart < 0 && prevProgress < 0 && rProgress >= 0) {
+          rLapStart = rRaceTime;
+        }
+        var total = curMap().laps * trackLength;
+        if (rLap <= curMap().laps && rProgress >= rLap * trackLength) {
+          if (rLapStart >= 0) {
+            rLastLap = rRaceTime - rLapStart;
+            if (!rBestLap || rLastLap < rBestLap) rBestLap = rLastLap;
+          }
+          rLapStart = rRaceTime;
+          if (rProgress >= total) {
+            updateRivals(0);
+            finishRace();
+            return;
+          }
+          rLap += 1;
+          if (rLap === curMap().laps) {
+            showRaceBanner("🏁 နောက်ဆုံး ပတ်!<small>Lap " + rLap + "/" + curMap().laps + "</small>", 1600);
+            setRaceStatus("🏁 နောက်ဆုံး ပတ် — အဆင့် " + rPosition + "/10", "good");
+          } else {
+            showRaceBanner("🔄 ပတ် " + rLap + "/" + curMap().laps +
+              "<small>" + fmtRaceTime(rLastLap) + "</small>", 1500);
+            setRaceStatus("🔄 ပတ် " + rLap + "/" + curMap().laps +
+              " · အဆင့် " + rPosition + "/10");
+          }
+          sfx("level");
+          buzz([35, 35, 35]);
+        }
+
+        // Weapon timer (ammo is spent per shot in raceShoot)
+        if (rWeapon.id !== "none" && WEAPONS[rWeapon.id].time) {
+          rWeapon.timeLeft -= dt;
+          if (rWeapon.timeLeft <= 0) {
+            setWeaponNone(WEAPONS[rWeapon.id].name + " အချိန်ကုန်ပြီ — နောက် box စောင့်ပါ");
+          }
+        }
+        rFireCd -= dt;
+        if (rInput.fire) raceShoot();
+        rMuzzle = Math.max(0, rMuzzle - dt);
+        rInvuln = Math.max(0, rInvuln - dt);
+        rDamageFlash = Math.max(0, rDamageFlash - dt * 2.2);
+        if (!rPlayerDead && rHealth > 0 && rRaceTime - rLastDamageAt > 4) {
+          rHealth = clamp(rHealth + dt * 2.2, 0, 100); // slow repair
+        }
+
+        updateRivals(dt);
+        updatePickups();
+        updateBullets(dt);
+
+        // Player <-> rival collisions
+        if (!rPlayerDead && rInvuln <= 0) {
+          for (var ci = 0; ci < rCars.length; ci++) {
+            var car = rCars[ci];
+            if (car.dead || car.finished || car.invuln > 0) continue;
+            if (Math.abs(car.progress - rProgress) < 520 &&
+                Math.abs(car.offset - rPlayerX) < 0.38) {
+              var closing = Math.abs(rSpeed - car.speed);
+              var dmg = closing > 4200 ? 30 : closing > 2200 ? 22 : 15;
+              rHealth -= dmg;
+              rLastDamageAt = rRaceTime;
+              rSpeed = Math.min(rSpeed, Math.max(2400, car.speed * 0.72));
+              rShake = 15;
+              rInvuln = 1.1;
+              rDamageFlash = 1;
+              burstScreen(R_W / 2, R_H - 150, "#ffb347", 30, 340);
+              burstScreen(car.sx, car.sy - car.sw * 0.3, "#ffffff", 14, 260);
+              sfx("crash");
+              buzz([90, 50, 140]);
+              car.offset = clamp(car.offset + (car.offset >= rPlayerX ? 0.5 : -0.5), -0.68, 0.68);
+              car.targetOffset = car.offset;
+              car.speed *= 0.8;
+              damageCar(car, 1);
+              if (rHealth <= 0) {
+                destroyPlayer();
+              } else {
+                setRaceStatus("💥 " + car.name + " နဲ့ တိုက်မိပြီ! အသက် " +
+                  Math.ceil(rHealth) + " ကျန်တယ်", "over");
+              }
+              break;
+            }
+          }
+        }
+
+        // Live position from total race progress
+        rPosition = computePosition();
+        if (rPosition !== rPrevPosition && rRaceTime > 1) {
+          if (rPosition < rPrevPosition) {
+            raceFloater(R_W / 2, R_H - 330, "⬆️ အဆင့် " + rPosition + "/10", "#a6ff4d");
+            setRaceStatus("⬆️ ကျော်ပြီ — အဆင့် " + rPosition + "/10", "good");
+            sfx("coin");
+          } else {
+            raceFloater(R_W / 2, R_H - 330, "⬇️ အဆင့် " + rPosition + "/10", "#ff8a80");
+            setRaceStatus("⬇️ အကျော်ခံရပြီ — အဆင့် " + rPosition + "/10", "over");
+          }
+          rPrevPosition = rPosition;
+        }
+
+        rHudTimer -= dt;
+        if (rHudTimer <= 0) {
+          rHudTimer = 0.09;
+          updateRaceHud();
+        }
+      }
+      function updateFinished(dt) {
+        rTime += dt;
+        rSpeed = Math.max(0, rSpeed - dt * 2600);
+        rProgress += dt * rSpeed;
+        rPos = modTrack(rProgress);
+        updateRivals(dt);
+        updateBullets(dt);
+      }
+      function updateRaceEffects(dt) {
+        rParticles = rParticles.filter(function (p) {
+          p.age += dt;
+          if (!p.ring) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.grav * dt;
+            p.vx *= Math.pow(0.35, dt);
+          }
+          return p.age < p.life;
+        });
+        rFloaters = rFloaters.filter(function (f) {
+          f.age += dt;
+          return f.age < 1.05;
+        });
+        rBeams = rBeams.filter(function (beam) {
+          beam.t -= dt;
+          return beam.t > 0;
+        });
+        rShake = Math.max(0, rShake - dt * 46);
+      }
+
+      /* ---- Race controls: hold buttons, drag steering, keyboard ---- */
+      function bindHold(el, on, off) {
+        function start(e) {
+          e.preventDefault();
+          ensureAudio();
+          el.classList.add("held");
+          try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+          on();
+        }
+        function end(e) {
+          if (e) e.preventDefault();
+          el.classList.remove("held");
+          off();
+        }
+        el.addEventListener("pointerdown", start);
+        el.addEventListener("pointerup", end);
+        el.addEventListener("pointercancel", end);
+        el.addEventListener("lostpointercapture", function () { end(null); });
+        el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      }
+      bindHold(document.getElementById("raceLeftBtn"),
+        function () { rInput.left = true; }, function () { rInput.left = false; });
+      bindHold(document.getElementById("raceRightBtn"),
+        function () { rInput.right = true; }, function () { rInput.right = false; });
+      bindHold(document.getElementById("raceFireBtn"),
+        function () {
+          rInput.fire = true;
+          if (rState === "playing") raceShoot();
+        },
+        function () { rInput.fire = false; });
+      bindHold(document.getElementById("raceNitroBtn"),
+        function () {
+          if (!rInput.nitro && rState === "playing" && rNitro > 4) sfx("nitro");
+          rInput.nitro = true;
+        },
+        function () { rInput.nitro = false; });
+      bindHold(document.getElementById("raceBrakeBtn"),
+        function () { rInput.brake = true; }, function () { rInput.brake = false; });
+
+      var raceDragX = null;
+      raceCanvas.addEventListener("pointerdown", function (e) {
+        raceDragX = e.clientX;
+        ensureAudio();
+      });
+      raceCanvas.addEventListener("pointermove", function (e) {
+        if (raceDragX === null) return;
+        var moved = e.clientX - raceDragX;
+        rInput.drag = clamp(moved / 34, -1.25, 1.25);
+        if (Math.abs(moved) > 6) raceDragX = e.clientX - clamp(moved, -34, 34) * 0.35;
+      });
+      function endRaceDrag() { raceDragX = null; rInput.drag = 0; }
+      raceCanvas.addEventListener("pointerup", endRaceDrag);
+      raceCanvas.addEventListener("pointercancel", endRaceDrag);
+      raceCanvas.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+      raceStartBtn.addEventListener("click", function () {
+        ensureAudio();
+        sfx("click");
+        buzz(10);
+        if (rOverlayPrimaryFn) rOverlayPrimaryFn();
+      });
+      racePauseBtn.addEventListener("click", function () {
+        ensureAudio();
+        if (rState === "playing" || rState === "countdown") raceSetPaused(true);
+        else if (rState === "paused") raceSetPaused(false);
+      });
+      // No restart button in the driving controls: it sat beside FIRE
+      // and was tapped by accident. Restart is in pause / finish only.
+      document.getElementById("raceSoundBtn").addEventListener("click", function () {
+        soundOn = !soundOn;
+        updateSoundBtn();
+        savePrefs();
+        if (soundOn) { ensureAudio(); sfx("click"); }
+      });
+      document.getElementById("raceBackBtn").addEventListener("click", function () {
+        ensureAudio();
+        sfx("click");
+        buzz(10);
+        showScreen("home");
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden && (rState === "playing" || rState === "countdown")) {
+          raceSetPaused(true, true);
+        }
+      });
+
+      var raceKeys = {};
+      document.addEventListener("keydown", function (e) {
+        if (currentScreen !== "race") return;
+        var k = e.key;
+        if (k === "Escape") { showScreen("home"); return; }
+        if (k === "Enter" && rState !== "playing" && rState !== "countdown") {
+          ensureAudio();
+          if (rOverlayPrimaryFn) rOverlayPrimaryFn();
+          return;
+        }
+        if (k === "p" || k === "P") {
+          if (rState === "playing" || rState === "countdown") raceSetPaused(true);
+          else if (rState === "paused") raceSetPaused(false);
+          return;
+        }
+        if (k === "m" || k === "M") {
+          soundOn = !soundOn; updateSoundBtn(); savePrefs(); return;
+        }
+        var handled = true;
+        if (k === "ArrowLeft" || k === "a" || k === "A") rInput.left = true;
+        else if (k === "ArrowRight" || k === "d" || k === "D") rInput.right = true;
+        else if (k === "ArrowUp" || k === "w" || k === "W") {
+          if (!rInput.nitro && rState === "playing" && rNitro > 4) { ensureAudio(); sfx("nitro"); }
+          rInput.nitro = true;
+        }
+        else if (k === "ArrowDown" || k === "s" || k === "S") rInput.brake = true;
+        else if (k === " ") { ensureAudio(); rInput.fire = true; if (rState === "playing") raceShoot(); }
+        else handled = false;
+        if (handled) e.preventDefault();
+        raceKeys[k] = true;
+      });
+      document.addEventListener("keyup", function (e) {
+        if (currentScreen !== "race") return;
+        var k = e.key;
+        if (k === "ArrowLeft" || k === "a" || k === "A") rInput.left = false;
+        else if (k === "ArrowRight" || k === "d" || k === "D") rInput.right = false;
+        else if (k === "ArrowUp" || k === "w" || k === "W") rInput.nitro = false;
+        else if (k === "ArrowDown" || k === "s" || k === "S") rInput.brake = false;
+        else if (k === " ") rInput.fire = false;
+        raceKeys[k] = false;
+      });
+      /* ---- Race rendering ---- */
+      function rRound(x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        rctx.beginPath();
+        rctx.moveTo(x + r, y);
+        rctx.lineTo(x + w - r, y);
+        rctx.arcTo(x + w, y, x + w, y + r, r);
+        rctx.lineTo(x + w, y + h - r);
+        rctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+        rctx.lineTo(x + r, y + h);
+        rctx.arcTo(x, y + h, x, y + h - r, r);
+        rctx.lineTo(x, y + r);
+        rctx.arcTo(x, y, x + r, y, r);
+        rctx.closePath();
+      }
+      function rPoly(x1, y1, x2, y2, x3, y3, x4, y4, color) {
+        rctx.fillStyle = color;
+        rctx.beginPath();
+        rctx.moveTo(x1, y1); rctx.lineTo(x2, y2);
+        rctx.lineTo(x3, y3); rctx.lineTo(x4, y4);
+        rctx.closePath();
+        rctx.fill();
+      }
+      function projectPoint(p, camX, camY, camZ) {
+        p.camera.x = (p.world.x || 0) - camX;
+        p.camera.y = p.world.y - camY;
+        p.camera.z = p.world.z - camZ;
+        p.screen.scale = CAM_DEPTH / p.camera.z;
+        p.screen.x = Math.round(R_W / 2 + p.screen.scale * p.camera.x * R_W / 2);
+        p.screen.y = Math.round(R_HORIZON - p.screen.scale * p.camera.y * R_H / 2);
+        p.screen.w = Math.round(p.screen.scale * ROAD_W * R_W / 2);
+      }
+      function entityScreen(e) {
+        var dz = relDist(e.z);
+        if (dz < 620 || dz > DRAW_DIST * SEG_LEN) return null;
+        var seg = findSegment(e.z);
+        if (seg._frame !== rFrameId) return null;
+        var percent = (e.z % SEG_LEN) / SEG_LEN;
+        var cx = lerp(seg.p1.screen.x, seg.p2.screen.x, percent);
+        var cy = lerp(seg.p1.screen.y, seg.p2.screen.y, percent);
+        var halfW = lerp(seg.p1.screen.w, seg.p2.screen.w, percent);
+        var scale = lerp(seg.p1.screen.scale, seg.p2.screen.scale, percent);
+        if (scale <= 0 || halfW <= 0) return null;
+        var x = cx + e.offset * halfW;
+        e.sx = x; e.sy = cy; e.sw = scale * 760 * (R_W / 2);
+        return { x: x, y: cy, halfW: halfW, scale: scale, clip: seg._clip, dz: dz };
+      }
+
+      function drawSky(ts) {
+        var map = curMap();
+        var sky = rctx.createLinearGradient(0, 0, 0, R_HORIZON + 30);
+        sky.addColorStop(0, map.sky[0]);
+        sky.addColorStop(0.45, map.sky[1]);
+        sky.addColorStop(0.78, map.sky[2]);
+        sky.addColorStop(1, map.sky[3]);
+        rctx.fillStyle = sky;
+        rctx.fillRect(0, 0, R_W, R_H);
+        if (map.backdrop === "city" || map.backdrop === "volcano") {
+          rStars.forEach(function (st) {
+            var a = reducedMotion ? 0.7 : 0.3 + 0.7 * Math.abs(Math.sin(ts / 750 + st.tw));
+            rctx.globalAlpha = a * (1 - st.y / (R_HORIZON * 0.85));
+            rctx.fillStyle = "#ffffff";
+            rctx.beginPath();
+            rctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+            rctx.fill();
+          });
+          rctx.globalAlpha = 1;
+        }
+        // Sun / moon
+        var sunX = R_W * 0.72, sunY = R_HORIZON - 96, sunR = 42;
+        if (map.backdrop === "city") { sunY = R_HORIZON - 52; sunR = 56; }
+        rctx.save();
+        rctx.shadowColor = map.sun;
+        rctx.shadowBlur = 42;
+        rctx.fillStyle = map.sun;
+        rctx.beginPath();
+        rctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+        rctx.fill();
+        rctx.restore();
+        if (map.backdrop === "city") {
+          rctx.save();
+          rctx.beginPath();
+          rctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+          rctx.clip();
+          rctx.fillStyle = "rgba(51,16,92,0.55)";
+          for (var i = 0; i < 5; i++) {
+            rctx.fillRect(sunX - sunR, sunY + 8 + i * 11, sunR * 2, 2.5 + i * 1.1);
+          }
+          rctx.restore();
+        }
+        // Parallax ridges (dunes / hills / snow peaks by palette)
+        [0.22, 0.45].forEach(function (par, layer) {
+          var off = (rCityOff * par) % 170;
+          var base = R_HORIZON + 2;
+          var amp = layer === 0 ? 52 : 34;
+          rctx.fillStyle = layer === 0 ? map.hill : map.hill2;
+          rctx.beginPath();
+          rctx.moveTo(-10, base);
+          for (var mx = -170; mx <= R_W + 170; mx += 42.5) {
+            var idx = Math.round((mx + rCityOff * par) / 42.5);
+            var peak = base - 12 - hash01(idx * 3 + layer * 91 + selectedMap * 17) * amp;
+            rctx.lineTo(mx - off + 21, peak);
+            rctx.lineTo(mx - off + 42.5, base - 6 - hash01(idx * 7 + layer) * 14);
+            if (map.backdrop === "snow" && layer === 0) {
+              rctx.lineTo(mx - off + 21, peak);
+            }
+          }
+          rctx.lineTo(R_W + 10, base);
+          rctx.closePath();
+          rctx.fill();
+        });
+        if (map.backdrop === "city") {
+          [
+            { par: 0.55, bw: 46, maxH: 92, color: "#1e1045", win: "rgba(56,225,255,0.75)" },
+            { par: 1.0, bw: 60, maxH: 66, color: "#0e0624", win: "rgba(255,214,10,0.85)" }
+          ].forEach(function (layer, li) {
+            var off = (rCityOff * layer.par) % layer.bw;
+            var startIdx = Math.floor(rCityOff * layer.par / layer.bw);
+            for (var bi = -1; bi < R_W / layer.bw + 2; bi++) {
+              var idx = startIdx + bi;
+              var bh = 24 + hash01(idx * 13 + li * 57) * layer.maxH;
+              var bx = bi * layer.bw - off;
+              rctx.fillStyle = layer.color;
+              rctx.fillRect(bx + 2, R_HORIZON + 2 - bh, layer.bw - 5, bh);
+              if (hash01(idx * 29 + li) > 0.6) {
+                rctx.fillRect(bx + layer.bw / 2 - 1, R_HORIZON - bh - 9, 2, 10);
+                rctx.fillStyle = "#ff3d77";
+                rctx.beginPath();
+                rctx.arc(bx + layer.bw / 2, R_HORIZON - bh - 10, 2.2, 0, Math.PI * 2);
+                rctx.fill();
+              }
+              rctx.fillStyle = layer.win;
+              for (var wy = 0; wy < Math.floor(bh / 13); wy++) {
+                for (var wx = 0; wx < 3; wx++) {
+                  if (hash01(idx * 101 + wy * 17 + wx * 7 + li * 3) > 0.55) {
+                    rctx.globalAlpha = 0.35 + hash01(idx + wy + wx) * 0.6;
+                    rctx.fillRect(bx + 8 + wx * (layer.bw / 3.4), R_HORIZON - bh + 8 + wy * 13, 4.5, 6);
+                  }
+                }
+              }
+              rctx.globalAlpha = 1;
+            }
+          });
+        } else if (map.backdrop === "sea") {
+          var sea = rctx.createLinearGradient(0, R_HORIZON - 34, 0, R_HORIZON + 4);
+          sea.addColorStop(0, "#38bdf8");
+          sea.addColorStop(1, "#0369a1");
+          rctx.fillStyle = sea;
+          rctx.fillRect(0, R_HORIZON - 34, R_W, 38);
+          rctx.strokeStyle = "rgba(255,255,255,0.75)";
+          rctx.lineWidth = 2;
+          for (var wi = 0; wi < 9; wi++) {
+            var wx2 = ((wi * 83 - rCityOff * 0.7) % (R_W + 90) + R_W + 90) % (R_W + 90) - 45;
+            var wy2 = R_HORIZON - 26 + (wi % 3) * 10;
+            rctx.beginPath();
+            rctx.moveTo(wx2, wy2);
+            rctx.quadraticCurveTo(wx2 + 14, wy2 - 4, wx2 + 28, wy2);
+            rctx.stroke();
+          }
+        } else if (map.backdrop === "forest" || map.backdrop === "snow") {
+          var treeCol = map.backdrop === "snow" ? "#1e4d3a" : "#052e16";
+          for (var ti = -1; ti < 16; ti++) {
+            var tx = ti * 42 - ((rCityOff * 0.8) % 42);
+            var th = 34 + hash01(ti * 7 + Math.floor(rCityOff * 0.8 / 42)) * 30;
+            rctx.fillStyle = treeCol;
+            rctx.beginPath();
+            rctx.moveTo(tx, R_HORIZON + 2);
+            rctx.lineTo(tx + 15, R_HORIZON - th);
+            rctx.lineTo(tx + 30, R_HORIZON + 2);
+            rctx.closePath();
+            rctx.fill();
+            if (map.backdrop === "snow") {
+              rctx.fillStyle = "#ffffff";
+              rctx.beginPath();
+              rctx.moveTo(tx + 9, R_HORIZON - th * 0.62);
+              rctx.lineTo(tx + 15, R_HORIZON - th);
+              rctx.lineTo(tx + 21, R_HORIZON - th * 0.62);
+              rctx.closePath();
+              rctx.fill();
+            }
+          }
+        } else if (map.backdrop === "volcano") {
+          var vx = R_W * 0.30 - (rCityOff * 0.12 % 60);
+          rctx.fillStyle = "#290f0a";
+          rctx.beginPath();
+          rctx.moveTo(vx - 150, R_HORIZON + 2);
+          rctx.lineTo(vx - 34, R_HORIZON - 128);
+          rctx.lineTo(vx + 34, R_HORIZON - 128);
+          rctx.lineTo(vx + 150, R_HORIZON + 2);
+          rctx.closePath();
+          rctx.fill();
+          rctx.save();
+          rctx.shadowColor = "#f97316";
+          rctx.shadowBlur = 26;
+          rctx.fillStyle = "#fb923c";
+          rctx.beginPath();
+          rctx.ellipse(vx, R_HORIZON - 128, 34, 8, 0, 0, Math.PI * 2);
+          rctx.fill();
+          rctx.strokeStyle = "#f97316";
+          rctx.lineWidth = 5;
+          rctx.beginPath();
+          rctx.moveTo(vx + 8, R_HORIZON - 124);
+          rctx.quadraticCurveTo(vx + 26, R_HORIZON - 70, vx + 52, R_HORIZON - 8);
+          rctx.stroke();
+          rctx.restore();
+        }
+        var ground = rctx.createLinearGradient(0, R_HORIZON, 0, R_H);
+        ground.addColorStop(0, map.ground);
+        ground.addColorStop(1, shade(map.ground, -26));
+        rctx.fillStyle = ground;
+        rctx.fillRect(0, R_HORIZON, R_W, R_H - R_HORIZON);
+      }
+
+      function drawSegmentRoad(seg) {
+        var map = curMap();
+        var p1 = seg.p1.screen, p2 = seg.p2.screen;
+        var alt = seg.alt;
+        rctx.fillStyle = alt ? map.groundAlt : map.ground;
+        rctx.fillRect(0, p2.y, R_W, p1.y - p2.y);
+        var r1 = p1.w * 1.13, r2 = p2.w * 1.13;
+        rPoly(p1.x - r1, p1.y, p1.x + r1, p1.y, p2.x + r2, p2.y, p2.x - r2, p2.y,
+          alt ? map.rumble1 : map.rumble2);
+        rPoly(p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y,
+          alt ? map.road : map.roadAlt);
+        if (seg.index < 2) {
+          // Checkered start/finish line across the road
+          for (var ci = 0; ci < 8; ci++) {
+            var f1 = -1 + ci * 0.25, f2 = f1 + 0.25;
+            rPoly(p1.x + f1 * p1.w, p1.y, p1.x + f2 * p1.w, p1.y,
+              p2.x + f2 * p2.w, p2.y, p2.x + f1 * p2.w, p2.y,
+              (ci + seg.index) % 2 ? "#111827" : "#f8fafc");
+          }
+        } else {
+          rPoly(p1.x - p1.w, p1.y, p1.x - p1.w * 0.965, p1.y, p2.x - p2.w * 0.965, p2.y, p2.x - p2.w, p2.y, map.edge);
+          rPoly(p1.x + p1.w * 0.965, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x + p2.w * 0.965, p2.y, map.edge);
+          if (alt) {
+            [-1 / 3, 1 / 3].forEach(function (lane) {
+              var lw1 = Math.max(1, p1.w * 0.011), lw2 = Math.max(1, p2.w * 0.011);
+              rPoly(p1.x + lane * p1.w - lw1, p1.y, p1.x + lane * p1.w + lw1, p1.y,
+                p2.x + lane * p2.w + lw2, p2.y, p2.x + lane * p2.w - lw2, p2.y, map.lane);
+            });
+          }
+        }
+        if (seg._fog > 0.02) {
+          rctx.fillStyle = "rgba(" + map.fog + "," + (seg._fog * 0.55).toFixed(3) + ")";
+          rctx.fillRect(0, p2.y, R_W, p1.y - p2.y);
+        }
+      }
+
+      function drawSprite(seg) {
+        var map = curMap();
+        var p = seg.p1.screen;
+        if (p.scale <= 0) return;
+        rctx.save();
+        rctx.beginPath();
+        rctx.rect(0, 0, R_W, seg._clip);
+        rctx.clip();
+        if (seg.index === 0) {
+          // Start/finish gantry over the checkered line
+          var gw = p.w * 1.18;
+          var gh = p.scale * 1500 * (R_H / 2);
+          if (gh > 8) {
+            rctx.fillStyle = "#14141f";
+            var postW = Math.max(2, p.scale * 260 * (R_W / 2));
+            rctx.fillRect(p.x - gw - postW / 2, p.y - gh, postW, gh);
+            rctx.fillRect(p.x + gw - postW / 2, p.y - gh, postW, gh);
+            var barH = Math.max(5, gh * 0.16);
+            for (var gi = 0; gi < 12; gi++) {
+              rctx.fillStyle = gi % 2 ? "#111827" : "#f8fafc";
+              rctx.fillRect(p.x - gw + (gi * gw * 2) / 12, p.y - gh, (gw * 2) / 12 + 1, barH);
+            }
+            if (gw > 70) {
+              rctx.fillStyle = map.accent;
+              rRound(p.x - gw * 0.42, p.y - gh + barH, gw * 0.84, barH * 1.15, 4);
+              rctx.fill();
+              rctx.fillStyle = "#ffffff";
+              rctx.textAlign = "center";
+              rctx.textBaseline = "middle";
+              rctx.font = "900 " + Math.round(barH * 0.72) + "px Arial, sans-serif";
+              rctx.fillText("START · FINISH", p.x, p.y - gh + barH * 1.58);
+            }
+          }
+        }
+        var sp = seg.sprite;
+        if (!sp) { rctx.restore(); return; }
+        var x = p.x + sp.offset * p.w;
+        var baseY = p.y;
+        if (sp.type === "pole") {
+          var h = p.scale * 1000 * (R_H / 2);
+          var dir = sp.offset < 0 ? 1 : -1;
+          rctx.strokeStyle = map.backdrop === "city" ? "#3d4a6b" : "#5b4a36";
+          rctx.lineWidth = Math.max(1, p.scale * 2600);
+          rctx.beginPath();
+          rctx.moveTo(x, baseY);
+          rctx.lineTo(x, baseY - h);
+          rctx.lineTo(x + dir * h * 0.34, baseY - h);
+          rctx.stroke();
+          rctx.save();
+          rctx.shadowColor = map.accent;
+          rctx.shadowBlur = 14;
+          rctx.fillStyle = "#ffffff";
+          rctx.beginPath();
+          rctx.arc(x + dir * h * 0.36, baseY - h, Math.max(1.6, p.scale * 5200), 0, Math.PI * 2);
+          rctx.fill();
+          rctx.restore();
+        } else if (sp.type === "billboard") {
+          var bw = p.scale * 1580 * (R_W / 2);
+          var bh = p.scale * 730 * (R_H / 2);
+          var by = baseY - bh * 1.45;
+          rctx.strokeStyle = "#2c3550";
+          rctx.lineWidth = Math.max(1.4, p.scale * 3000);
+          rctx.beginPath();
+          rctx.moveTo(x - bw * 0.3, baseY); rctx.lineTo(x - bw * 0.3, by + bh);
+          rctx.moveTo(x + bw * 0.3, baseY); rctx.lineTo(x + bw * 0.3, by + bh);
+          rctx.stroke();
+          rctx.save();
+          rctx.shadowColor = map.accent;
+          rctx.shadowBlur = 18;
+          var bg = rctx.createLinearGradient(x - bw / 2, by, x + bw / 2, by + bh);
+          bg.addColorStop(0, shade(map.accent, -70));
+          bg.addColorStop(1, map.accent);
+          rctx.fillStyle = bg;
+          rRound(x - bw / 2, by, bw, bh, Math.max(2, bh * 0.08));
+          rctx.fill();
+          rctx.restore();
+          rctx.strokeStyle = "#ffffff";
+          rctx.lineWidth = Math.max(1, bh * 0.03);
+          rRound(x - bw / 2, by, bw, bh, Math.max(2, bh * 0.08));
+          rctx.stroke();
+          if (bw > 54) {
+            rctx.fillStyle = "#ffffff";
+            rctx.textAlign = "center";
+            rctx.textBaseline = "middle";
+            rctx.font = "italic 900 " + Math.round(bh * 0.34) + "px 'Arial Black', Arial, sans-serif";
+            rctx.fillText("CGM", x, by + bh * 0.36);
+            rctx.font = "800 " + Math.round(bh * 0.19) + "px Arial, sans-serif";
+            rctx.fillText(map.en, x, by + bh * 0.72);
+          }
+        } else {
+          // Themed roadside object: neon pillar / cactus / palm / pine / rock
+          var oh = p.scale * 900 * (R_H / 2);
+          var ow = Math.max(2, p.scale * 200 * (R_W / 2));
+          if (map.sprite === "neon") {
+            var col = sp.offset < 0 ? "#ff2e88" : "#38e1ff";
+            rctx.save();
+            rctx.shadowColor = col;
+            rctx.shadowBlur = 18;
+            var grad = rctx.createLinearGradient(0, baseY - oh * 1.3, 0, baseY);
+            grad.addColorStop(0, col);
+            grad.addColorStop(1, "rgba(20,10,50,0.9)");
+            rctx.fillStyle = grad;
+            rRound(x - ow / 2, baseY - oh * 1.3, ow, oh * 1.3, ow / 2);
+            rctx.fill();
+            rctx.restore();
+          } else if (map.sprite === "cactus") {
+            rctx.strokeStyle = "#15803d";
+            rctx.lineCap = "round";
+            rctx.lineWidth = Math.max(2, ow * 0.85);
+            rctx.beginPath();
+            rctx.moveTo(x, baseY); rctx.lineTo(x, baseY - oh);
+            rctx.moveTo(x, baseY - oh * 0.55);
+            rctx.lineTo(x - ow * 1.5, baseY - oh * 0.55);
+            rctx.lineTo(x - ow * 1.5, baseY - oh * 0.82);
+            rctx.moveTo(x, baseY - oh * 0.42);
+            rctx.lineTo(x + ow * 1.5, baseY - oh * 0.42);
+            rctx.lineTo(x + ow * 1.5, baseY - oh * 0.68);
+            rctx.stroke();
+          } else if (map.sprite === "palm") {
+            var lean = sp.offset < 0 ? 1 : -1;
+            rctx.strokeStyle = "#8a6d3b";
+            rctx.lineWidth = Math.max(1.4, p.scale * 3400);
+            rctx.lineCap = "round";
+            rctx.beginPath();
+            rctx.moveTo(x, baseY);
+            rctx.quadraticCurveTo(x + lean * oh * 0.08, baseY - oh * 0.6, x + lean * oh * 0.2, baseY - oh);
+            rctx.stroke();
+            rctx.strokeStyle = "#16a34a";
+            rctx.lineWidth = Math.max(1.2, p.scale * 2600);
+            for (var fi = 0; fi < 6; fi++) {
+              var fa = -0.25 - fi * 0.42;
+              rctx.beginPath();
+              rctx.moveTo(x + lean * oh * 0.2, baseY - oh);
+              rctx.quadraticCurveTo(
+                x + lean * oh * 0.2 + Math.cos(fa) * oh * 0.34,
+                baseY - oh + Math.sin(fa) * oh * 0.3 - oh * 0.12,
+                x + lean * oh * 0.2 + Math.cos(fa) * oh * 0.52,
+                baseY - oh + Math.sin(fa) * oh * 0.42 + oh * 0.1);
+              rctx.stroke();
+            }
+          } else if (map.sprite === "pine" || map.sprite === "snowpine") {
+            rctx.fillStyle = "#5b3a1e";
+            rctx.fillRect(x - ow * 0.22, baseY - oh * 0.22, ow * 0.44, oh * 0.22);
+            for (var ti2 = 0; ti2 < 3; ti2++) {
+              var tw = ow * (2.6 - ti2 * 0.65);
+              var ty = baseY - oh * (0.18 + ti2 * 0.27);
+              rctx.fillStyle = ti2 % 2 ? "#166534" : "#14532d";
+              rctx.beginPath();
+              rctx.moveTo(x - tw, ty);
+              rctx.lineTo(x, ty - oh * 0.42);
+              rctx.lineTo(x + tw, ty);
+              rctx.closePath();
+              rctx.fill();
+              if (map.sprite === "snowpine") {
+                rctx.fillStyle = "rgba(255,255,255,0.9)";
+                rctx.beginPath();
+                rctx.moveTo(x - tw * 0.38, ty - oh * 0.26);
+                rctx.lineTo(x, ty - oh * 0.42);
+                rctx.lineTo(x + tw * 0.38, ty - oh * 0.26);
+                rctx.closePath();
+                rctx.fill();
+              }
+            }
+          } else { // rock
+            rctx.fillStyle = "#44403c";
+            rctx.beginPath();
+            rctx.moveTo(x - ow * 1.7, baseY);
+            rctx.lineTo(x - ow * 0.7, baseY - oh * 0.72);
+            rctx.lineTo(x + ow * 0.5, baseY - oh);
+            rctx.lineTo(x + ow * 1.7, baseY);
+            rctx.closePath();
+            rctx.fill();
+            rctx.strokeStyle = "#f97316";
+            rctx.lineWidth = Math.max(1, ow * 0.16);
+            rctx.beginPath();
+            rctx.moveTo(x + ow * 0.2, baseY - oh * 0.8);
+            rctx.lineTo(x - ow * 0.2, baseY - oh * 0.35);
+            rctx.lineTo(x + ow * 0.45, baseY - oh * 0.1);
+            rctx.stroke();
+          }
+        }
+        rctx.restore();
+      }
+
+      function drawCarShape(x, y, w, color, type, opts) {
+        opts = opts || {};
+        var truck = type === "truck";
+        var h = w * (truck ? 0.82 : 0.60);
+        var top = y - h;
+        // Shadow + underglow
+        rctx.fillStyle = "rgba(0,0,0,0.45)";
+        rctx.beginPath();
+        rctx.ellipse(x, y - h * 0.02, w * 0.54, h * 0.09, 0, 0, Math.PI * 2);
+        rctx.fill();
+        if (opts.player) {
+          rctx.save();
+          rctx.shadowColor = "#38e1ff";
+          rctx.shadowBlur = 26;
+          rctx.fillStyle = "rgba(56,225,255,0.35)";
+          rctx.beginPath();
+          rctx.ellipse(x, y - h * 0.03, w * 0.5, h * 0.08, 0, 0, Math.PI * 2);
+          rctx.fill();
+          rctx.restore();
+        }
+        // Wheels
+        rctx.fillStyle = "#0a0a12";
+        [-1, 1].forEach(function (side) {
+          rRound(x + side * w * 0.44 - w * 0.055, y - h * 0.30, w * 0.11, h * 0.30, w * 0.03);
+          rctx.fill();
+          rctx.fillStyle = "#39415a";
+          rRound(x + side * w * 0.44 - w * 0.03, y - h * 0.22, w * 0.06, h * 0.14, w * 0.02);
+          rctx.fill();
+          rctx.fillStyle = "#0a0a12";
+        });
+
+        if (truck) {
+          var cargoGrad = rctx.createLinearGradient(0, top, 0, y);
+          cargoGrad.addColorStop(0, shade(color, 42));
+          cargoGrad.addColorStop(0.6, color);
+          cargoGrad.addColorStop(1, shade(color, -38));
+          rctx.fillStyle = cargoGrad;
+          rRound(x - w * 0.48, top, w * 0.96, h * 0.84, w * 0.045);
+          rctx.fill();
+          rctx.strokeStyle = "rgba(0,0,0,0.35)";
+          rctx.lineWidth = Math.max(1, w * 0.012);
+          rRound(x - w * 0.48, top, w * 0.96, h * 0.84, w * 0.045);
+          rctx.stroke();
+          rctx.beginPath();
+          rctx.moveTo(x, top + h * 0.04); rctx.lineTo(x, top + h * 0.80);
+          rctx.moveTo(x - w * 0.48, top + h * 0.42); rctx.lineTo(x + w * 0.48, top + h * 0.42);
+          rctx.stroke();
+          if (w > 56) {
+            rctx.fillStyle = "rgba(255,255,255,0.88)";
+            rctx.textAlign = "center";
+            rctx.textBaseline = "middle";
+            rctx.font = "italic 900 " + Math.round(w * 0.17) + "px 'Arial Black', Arial, sans-serif";
+            rctx.fillText("CGM", x, top + h * 0.23);
+          }
+          rctx.fillStyle = "#14141f";
+          rRound(x - w * 0.5, y - h * 0.17, w, h * 0.13, w * 0.03);
+          rctx.fill();
+        } else {
+          var sporty = opts.player || type === "sport";
+          // Cabin
+          var cabinTop = top + h * 0.02;
+          var cabinGrad = rctx.createLinearGradient(0, cabinTop, 0, y - h * 0.42);
+          cabinGrad.addColorStop(0, shade(color, 30));
+          cabinGrad.addColorStop(1, shade(color, -26));
+          rctx.fillStyle = cabinGrad;
+          rctx.beginPath();
+          rctx.moveTo(x - w * 0.35, y - h * 0.44);
+          rctx.quadraticCurveTo(x - w * 0.33, cabinTop + h * 0.1, x - w * 0.24, cabinTop);
+          rctx.lineTo(x + w * 0.24, cabinTop);
+          rctx.quadraticCurveTo(x + w * 0.33, cabinTop + h * 0.1, x + w * 0.35, y - h * 0.44);
+          rctx.closePath();
+          rctx.fill();
+          // Rear window
+          var winGrad = rctx.createLinearGradient(x - w * 0.2, cabinTop, x + w * 0.2, y - h * 0.44);
+          winGrad.addColorStop(0, "#3d7dc4");
+          winGrad.addColorStop(0.45, "#10263f");
+          winGrad.addColorStop(1, "#1d4e79");
+          rctx.fillStyle = winGrad;
+          rctx.beginPath();
+          rctx.moveTo(x - w * 0.27, y - h * 0.47);
+          rctx.quadraticCurveTo(x - w * 0.25, cabinTop + h * 0.13, x - w * 0.18, cabinTop + h * 0.07);
+          rctx.lineTo(x + w * 0.18, cabinTop + h * 0.07);
+          rctx.quadraticCurveTo(x + w * 0.25, cabinTop + h * 0.13, x + w * 0.27, y - h * 0.47);
+          rctx.closePath();
+          rctx.fill();
+          rctx.fillStyle = "rgba(255,255,255,0.20)";
+          rctx.beginPath();
+          rctx.moveTo(x - w * 0.16, y - h * 0.47);
+          rctx.lineTo(x - w * 0.02, cabinTop + h * 0.07);
+          rctx.lineTo(x + w * 0.07, cabinTop + h * 0.07);
+          rctx.lineTo(x - w * 0.05, y - h * 0.47);
+          rctx.closePath();
+          rctx.fill();
+          // Body
+          var bodyGrad = rctx.createLinearGradient(0, y - h * 0.58, 0, y);
+          bodyGrad.addColorStop(0, shade(color, 48));
+          bodyGrad.addColorStop(0.5, color);
+          bodyGrad.addColorStop(1, shade(color, -42));
+          rctx.fillStyle = bodyGrad;
+          rRound(x - w * 0.5, y - h * 0.58, w, h * 0.52, w * 0.09);
+          rctx.fill();
+          rctx.fillStyle = "rgba(255,255,255,0.16)";
+          rRound(x - w * 0.5, y - h * 0.58, w, h * 0.12, w * 0.06);
+          rctx.fill();
+          // Racing stripes
+          if (sporty) {
+            rctx.fillStyle = opts.player ? "rgba(255,255,255,0.92)" : "rgba(20,20,32,0.55)";
+            rRound(x - w * 0.13, y - h * 0.58, w * 0.09, h * 0.5, w * 0.02);
+            rctx.fill();
+            rRound(x + w * 0.04, y - h * 0.58, w * 0.09, h * 0.5, w * 0.02);
+            rctx.fill();
+          }
+          if (type === "police") {
+            rctx.fillStyle = "#14141f";
+            rRound(x - w * 0.5, y - h * 0.46, w, h * 0.17, w * 0.04);
+            rctx.fill();
+            if (w > 62) {
+              rctx.fillStyle = "#ffffff";
+              rctx.textAlign = "center";
+              rctx.textBaseline = "middle";
+              rctx.font = "900 " + Math.round(w * 0.105) + "px Arial, sans-serif";
+              rctx.fillText("POLICE", x, y - h * 0.375);
+            }
+            // Flashing light bar
+            var flashPhase = Math.floor(rTime * 7) % 2 === 0;
+            rctx.save();
+            rctx.shadowBlur = 18;
+            rctx.shadowColor = flashPhase ? "#ff3b30" : "#38e1ff";
+            rctx.fillStyle = flashPhase ? "#ff3b30" : "#5b1a1a";
+            rRound(x - w * 0.24, cabinTop - h * 0.075, w * 0.23, h * 0.085, w * 0.03);
+            rctx.fill();
+            rctx.shadowColor = flashPhase ? "#38e1ff" : "#ff3b30";
+            rctx.fillStyle = flashPhase ? "#173a5e" : "#38e1ff";
+            rRound(x + w * 0.01, cabinTop - h * 0.075, w * 0.23, h * 0.085, w * 0.03);
+            rctx.fill();
+            rctx.restore();
+          }
+          // Spoiler
+          if (sporty) {
+            rctx.fillStyle = "#14141f";
+            rRound(x - w * 0.3, y - h * 0.68, w * 0.07, h * 0.14, w * 0.02);
+            rctx.fill();
+            rRound(x + w * 0.23, y - h * 0.68, w * 0.07, h * 0.14, w * 0.02);
+            rctx.fill();
+            var wingGrad = rctx.createLinearGradient(x - w * 0.5, 0, x + w * 0.5, 0);
+            wingGrad.addColorStop(0, shade(color, -30));
+            wingGrad.addColorStop(0.5, shade(color, 26));
+            wingGrad.addColorStop(1, shade(color, -30));
+            rctx.fillStyle = wingGrad;
+            rRound(x - w * 0.52, y - h * 0.77, w * 1.04, h * 0.11, w * 0.04);
+            rctx.fill();
+            rctx.fillStyle = "#14141f";
+            rRound(x - w * 0.55, y - h * 0.81, w * 0.05, h * 0.17, w * 0.02);
+            rctx.fill();
+            rRound(x + w * 0.5, y - h * 0.81, w * 0.05, h * 0.17, w * 0.02);
+            rctx.fill();
+          }
+          // Rear bumper + diffuser
+          rctx.fillStyle = "#14141f";
+          rRound(x - w * 0.5, y - h * 0.16, w, h * 0.13, w * 0.04);
+          rctx.fill();
+        }
+
+        // Taillights
+        rctx.save();
+        rctx.shadowColor = "#ff2244";
+        rctx.shadowBlur = opts.brake ? 26 : 14;
+        rctx.fillStyle = opts.brake ? "#ff5566" : "#ff2244";
+        var tlH = h * (opts.brake ? 0.085 : 0.065);
+        rRound(x - w * 0.46, y - h * 0.34, w * 0.27, tlH, w * 0.03);
+        rctx.fill();
+        rRound(x + w * 0.19, y - h * 0.34, w * 0.27, tlH, w * 0.03);
+        rctx.fill();
+        if (opts.player || type === "sport") {
+          rRound(x - w * 0.19, y - h * 0.325, w * 0.38, tlH * 0.55, w * 0.02);
+          rctx.fill();
+        }
+        rctx.restore();
+        // License plate
+        if (w > 52) {
+          rctx.fillStyle = "#f4f6fb";
+          rRound(x - w * 0.11, y - h * 0.27, w * 0.22, h * 0.1, w * 0.015);
+          rctx.fill();
+          rctx.fillStyle = "#1c2440";
+          rctx.textAlign = "center";
+          rctx.textBaseline = "middle";
+          rctx.font = "900 " + Math.round(w * 0.062) + "px Arial, sans-serif";
+          rctx.fillText(opts.player ? "CGM·1" : "CGM", x, y - h * 0.218);
+        }
+        // Exhausts + nitro flames
+        [-1, 1].forEach(function (side) {
+          var ex = x + side * w * 0.3, ey = y - h * 0.075;
+          if (opts.nitro) {
+            var fl = h * (0.34 + 0.14 * Math.sin(rTime * 46 + side * 2));
+            var flameGrad = rctx.createLinearGradient(0, ey, 0, ey + fl);
+            flameGrad.addColorStop(0, "#ffffff");
+            flameGrad.addColorStop(0.3, "#38e1ff");
+            flameGrad.addColorStop(0.7, "#7c6cff");
+            flameGrad.addColorStop(1, "rgba(124,108,255,0)");
+            rctx.fillStyle = flameGrad;
+            rctx.beginPath();
+            rctx.moveTo(ex - w * 0.045, ey);
+            rctx.quadraticCurveTo(ex, ey + fl, ex + w * 0.045, ey);
+            rctx.closePath();
+            rctx.fill();
+          }
+          rctx.fillStyle = "#05050a";
+          rctx.beginPath();
+          rctx.arc(ex, ey, Math.max(1.4, w * 0.032), 0, Math.PI * 2);
+          rctx.fill();
+          rctx.strokeStyle = "#8b95b5";
+          rctx.lineWidth = Math.max(1, w * 0.012);
+          rctx.stroke();
+        });
+
+        // Player weapon mounts + muzzle flash
+        if (opts.player) {
+          var wid = rWeapon.id;
+          var mountY = top + h * 0.22;
+          rctx.fillStyle = "#232946";
+          function barrel(bx, by, len) {
+            rRound(bx - w * 0.022, by - len, w * 0.044, len, w * 0.015);
+            rctx.fill();
+            if (rMuzzle > 0) {
+              rctx.save();
+              rctx.shadowColor = "#ffb347";
+              rctx.shadowBlur = 20;
+              rctx.fillStyle = "#ffd60a";
+              rctx.beginPath();
+              var mr = w * 0.075;
+              for (var mi = 0; mi < 8; mi++) {
+                var ma = mi * Math.PI / 4 + rTime * 9;
+                var mrad = mi % 2 === 0 ? mr : mr * 0.42;
+                var mxp = bx + Math.cos(ma) * mrad;
+                var myp = by - len - h * 0.03 + Math.sin(ma) * mrad;
+                if (mi === 0) rctx.moveTo(mxp, myp); else rctx.lineTo(mxp, myp);
+              }
+              rctx.closePath();
+              rctx.fill();
+              rctx.restore();
+            }
+          }
+          if (wid === "machine") {
+            barrel(x - w * 0.3, mountY + h * 0.16, h * 0.34);
+            barrel(x + w * 0.3, mountY + h * 0.16, h * 0.34);
+          } else if (wid === "triple") {
+            barrel(x - w * 0.26, mountY + h * 0.14, h * 0.3);
+            barrel(x, mountY, h * 0.36);
+            barrel(x + w * 0.26, mountY + h * 0.14, h * 0.3);
+          } else if (wid === "missile") {
+            [-1, 1].forEach(function (side) {
+              rctx.fillStyle = "#2c3550";
+              rRound(x + side * w * 0.38 - w * 0.09, mountY + h * 0.02, w * 0.18, h * 0.3, w * 0.03);
+              rctx.fill();
+              rctx.fillStyle = "#ff8a3d";
+              [-0.045, 0.045].forEach(function (off) {
+                rctx.beginPath();
+                rctx.arc(x + side * w * 0.38 + off * w, mountY + h * 0.08, w * 0.032, 0, Math.PI * 2);
+                rctx.fill();
+              });
+            });
+            if (rMuzzle > 0) barrel(x, mountY, h * 0.12);
+          } else if (wid === "laser") {
+            rctx.save();
+            rctx.shadowColor = "#ff3d77";
+            rctx.shadowBlur = 22;
+            rctx.fillStyle = "#ff3d77";
+            rctx.beginPath();
+            rctx.moveTo(x, mountY - h * 0.34);
+            rctx.lineTo(x + w * 0.07, mountY - h * 0.12);
+            rctx.lineTo(x, mountY + h * 0.04);
+            rctx.lineTo(x - w * 0.07, mountY - h * 0.12);
+            rctx.closePath();
+            rctx.fill();
+            rctx.fillStyle = "#ffffff";
+            rctx.beginPath();
+            rctx.arc(x, mountY - h * 0.14, w * 0.028, 0, Math.PI * 2);
+            rctx.fill();
+            rctx.restore();
+          } else if (wid === "bomb") {
+            [-0.2, 0, 0.2].forEach(function (off) {
+              rctx.fillStyle = "#1c1c2c";
+              rctx.beginPath();
+              rctx.arc(x + off * w, mountY + h * 0.06, w * 0.075, 0, Math.PI * 2);
+              rctx.fill();
+              rctx.strokeStyle = "#c792ff";
+              rctx.lineWidth = Math.max(1, w * 0.012);
+              rctx.stroke();
+            });
+            if (rMuzzle > 0) barrel(x, mountY, h * 0.12);
+          }
+        }
+
+        if (opts.flash > 0) {
+          rctx.globalAlpha = clamp(opts.flash * 3.2, 0, 0.75);
+          rctx.fillStyle = "#ffffff";
+          rRound(x - w * 0.52, top - h * 0.04, w * 1.04, h * 1.02, w * 0.1);
+          rctx.fill();
+          rctx.globalAlpha = 1;
+        }
+        // Enemy health bar
+        if (!opts.player && opts.hp !== undefined && opts.hp < opts.maxHp && w > 34) {
+          var bw2 = w * 0.72;
+          rctx.fillStyle = "rgba(0,0,0,0.55)";
+          rRound(x - bw2 / 2, top - h * 0.17, bw2, Math.max(4, h * 0.055), 3);
+          rctx.fill();
+          rctx.fillStyle = opts.hp / opts.maxHp > 0.4 ? "#a6ff4d" : "#ff3b30";
+          rRound(x - bw2 / 2, top - h * 0.17, bw2 * clamp(opts.hp / opts.maxHp, 0, 1), Math.max(4, h * 0.055), 3);
+          rctx.fill();
+        }
+      }
+
+      function drawBoxPickup(box, s) {
+        var size = clamp(s.scale * 640 * (R_W / 2), 7, 150);
+        var bob = Math.sin(rTime * 3.2 + box.phase) * size * 0.08;
+        var cx = s.x, cy = s.y - size * 0.95 + bob;
+        // Light beam + ground ring
+        var beam = rctx.createLinearGradient(0, cy - size * 1.7, 0, s.y);
+        beam.addColorStop(0, "rgba(255,214,10,0)");
+        beam.addColorStop(1, "rgba(255,214,10,0.30)");
+        rctx.fillStyle = beam;
+        rctx.fillRect(cx - size * 0.42, cy - size * 1.7, size * 0.84, s.y - (cy - size * 1.7));
+        rctx.strokeStyle = "rgba(255,214,10,0.85)";
+        rctx.lineWidth = Math.max(1.2, size * 0.045);
+        rctx.beginPath();
+        rctx.ellipse(cx, s.y, size * (0.62 + 0.08 * Math.sin(rTime * 5 + box.phase)), size * 0.17, 0, 0, Math.PI * 2);
+        rctx.stroke();
+        rctx.save();
+        rctx.shadowColor = "#ffd60a";
+        rctx.shadowBlur = 24;
+        // Cube: top, side, front
+        var d = size * 0.26;
+        rPoly(cx - size / 2, cy - size / 2, cx - size / 2 + d, cy - size / 2 - d,
+          cx + size / 2 + d, cy - size / 2 - d, cx + size / 2, cy - size / 2, "#ffe95e");
+        rPoly(cx + size / 2, cy - size / 2, cx + size / 2 + d, cy - size / 2 - d,
+          cx + size / 2 + d, cy + size / 2 - d, cx + size / 2, cy + size / 2, "#d97706");
+        var front = rctx.createLinearGradient(cx, cy - size / 2, cx, cy + size / 2);
+        front.addColorStop(0, "#ffb347");
+        front.addColorStop(1, "#f97316");
+        rctx.fillStyle = front;
+        rRound(cx - size / 2, cy - size / 2, size, size, size * 0.1);
+        rctx.fill();
+        rctx.restore();
+        rctx.strokeStyle = "#fff3c4";
+        rctx.lineWidth = Math.max(1.2, size * 0.05);
+        rRound(cx - size / 2, cy - size / 2, size, size, size * 0.1);
+        rctx.stroke();
+        rctx.fillStyle = "#ffffff";
+        rctx.textAlign = "center";
+        rctx.textBaseline = "middle";
+        rctx.font = "900 " + Math.round(size * 0.72) + "px 'Arial Black', Arial, sans-serif";
+        rctx.fillText("?", cx, cy + size * 0.03);
+        box.sx = cx; box.sy = cy + size / 2; box.sw = size;
+      }
+      function drawNitroPickup(can, s) {
+        var size = clamp(s.scale * 560 * (R_W / 2), 7, 130);
+        var bob = Math.sin(rTime * 3.6 + can.phase) * size * 0.08;
+        var cx = s.x, cy = s.y - size * 0.85 + bob;
+        var beam = rctx.createLinearGradient(0, cy - size * 1.6, 0, s.y);
+        beam.addColorStop(0, "rgba(56,225,255,0)");
+        beam.addColorStop(1, "rgba(56,225,255,0.32)");
+        rctx.fillStyle = beam;
+        rctx.fillRect(cx - size * 0.4, cy - size * 1.6, size * 0.8, s.y - (cy - size * 1.6));
+        rctx.strokeStyle = "rgba(56,225,255,0.9)";
+        rctx.lineWidth = Math.max(1.2, size * 0.045);
+        rctx.beginPath();
+        rctx.ellipse(cx, s.y, size * (0.6 + 0.08 * Math.sin(rTime * 5 + can.phase)), size * 0.16, 0, 0, Math.PI * 2);
+        rctx.stroke();
+        rctx.save();
+        rctx.shadowColor = "#38e1ff";
+        rctx.shadowBlur = 24;
+        var grad = rctx.createLinearGradient(cx - size / 2, cy, cx + size / 2, cy);
+        grad.addColorStop(0, "#0369a1");
+        grad.addColorStop(0.45, "#38bdf8");
+        grad.addColorStop(1, "#1d4ed8");
+        rctx.fillStyle = grad;
+        rRound(cx - size * 0.36, cy - size * 0.52, size * 0.72, size * 1.04, size * 0.16);
+        rctx.fill();
+        rctx.fillStyle = "#e0f2fe";
+        rRound(cx - size * 0.36, cy - size * 0.52, size * 0.72, size * 0.2, size * 0.09);
+        rctx.fill();
+        rctx.fillStyle = "#334155";
+        rRound(cx - size * 0.14, cy - size * 0.72, size * 0.28, size * 0.22, size * 0.05);
+        rctx.fill();
+        rctx.restore();
+        if (size > 26) {
+          rctx.fillStyle = "#ffffff";
+          rctx.textAlign = "center";
+          rctx.textBaseline = "middle";
+          rctx.font = "900 " + Math.round(size * 0.34) + "px Arial, sans-serif";
+          rctx.fillText("🔥", cx, cy - size * 0.08);
+          rctx.font = "900 " + Math.round(size * 0.24) + "px Arial, sans-serif";
+          rctx.fillText("N2O", cx, cy + size * 0.3);
+        }
+        can.sx = cx; can.sy = cy + size / 2; can.sw = size;
+      }
+
+      function renderRace(ts) {
+        rFrameId += 1;
+        rctx.save();
+        if (rShake > 0 && !reducedMotion) {
+          rctx.translate((Math.random() - 0.5) * rShake, (Math.random() - 0.5) * rShake);
+        }
+        drawSky(ts);
+
+        var baseSegment = findSegment(rPos);
+        var basePercent = (rPos % SEG_LEN) / SEG_LEN;
+        var playerSegment = findSegment(rPos + PLAYER_Z);
+        var playerPercent = ((rPos + PLAYER_Z) % SEG_LEN) / SEG_LEN;
+        var playerY = lerp(playerSegment.p1.world.y, playerSegment.p2.world.y, playerPercent);
+        var maxY = R_H;
+        var x = 0;
+        var dx = -(baseSegment.curve * basePercent);
+        var spriteSegs = [];
+        for (var n = 0; n < DRAW_DIST; n++) {
+          var seg = segments[(baseSegment.index + n) % segments.length];
+          seg._frame = rFrameId;
+          seg._clip = maxY;
+          seg._fog = Math.pow(n / DRAW_DIST, 2.1);
+          var looped = seg.index < baseSegment.index;
+          var camZ = rPos - (looped ? trackLength : 0);
+          projectPoint(seg.p1, rPlayerX * ROAD_W - x, playerY + CAM_H, camZ);
+          projectPoint(seg.p2, rPlayerX * ROAD_W - x - dx, playerY + CAM_H, camZ);
+          x += dx;
+          dx += seg.curve;
+          if (seg.p1.camera.z <= CAM_DEPTH ||
+              seg.p2.screen.y >= seg.p1.screen.y ||
+              seg.p2.screen.y >= maxY) {
+            continue;
+          }
+          drawSegmentRoad(seg);
+          spriteSegs.push(seg);
+          maxY = seg.p1.screen.y;
+        }
+        for (var si2 = spriteSegs.length - 1; si2 >= 0; si2--) {
+          drawSprite(spriteSegs[si2]);
+        }
+
+        // Rival cars, rare weapon boxes and nitro canisters, far to near
+        var drawList = [];
+        rCars.forEach(function (car) {
+          if (car.dead) return; // wrecked: respawns after its delay
+          var s = entityScreen(car);
+          if (s) drawList.push({ dz: s.dz, kind: "car", e: car, s: s });
+        });
+        rBoxes.forEach(function (box) {
+          var s = entityScreen(box);
+          if (s) drawList.push({ dz: s.dz, kind: "box", e: box, s: s });
+        });
+        rNitros.forEach(function (can) {
+          var s = entityScreen(can);
+          if (s) drawList.push({ dz: s.dz, kind: "nitro", e: can, s: s });
+        });
+        drawList.sort(function (a, b) { return b.dz - a.dz; });
+        drawList.forEach(function (item) {
+          rctx.save();
+          rctx.beginPath();
+          rctx.rect(0, 0, R_W, item.s.clip);
+          rctx.clip();
+          if (item.kind === "car") {
+            if (item.e.invuln > 0 && Math.floor(rTime * 13) % 2 === 0) {
+              rctx.globalAlpha = 0.45;
+            }
+            drawCarShape(item.s.x, item.s.y, item.e.sw, item.e.color, item.e.type,
+              { flash: item.e.flash, hp: item.e.hp, maxHp: item.e.maxHp });
+            if (item.e.sw > 52) {
+              rctx.globalAlpha = 1;
+              rctx.font = "800 13px Arial, sans-serif";
+              var nw = rctx.measureText(item.e.name).width + 14;
+              var ny = item.s.y - item.e.sw * 0.78;
+              rctx.fillStyle = "rgba(10,6,24,0.72)";
+              rRound(item.s.x - nw / 2, ny - 10, nw, 20, 10);
+              rctx.fill();
+              rctx.fillStyle = item.e.color;
+              rctx.beginPath();
+              rctx.arc(item.s.x - nw / 2 + 10, ny, 4, 0, Math.PI * 2);
+              rctx.fill();
+              rctx.fillStyle = "#ffffff";
+              rctx.textAlign = "center";
+              rctx.textBaseline = "middle";
+              rctx.fillText(item.e.name, item.s.x + 5, ny + 0.5);
+            }
+          } else if (item.kind === "box") {
+            drawBoxPickup(item.e, item.s);
+          } else {
+            drawNitroPickup(item.e, item.s);
+          }
+          rctx.restore();
+        });
+
+        // Laser beams
+        rBeams.forEach(function (beam) {
+          var far = entityScreen({ z: increasePos(rPos, 9800, trackLength), offset: beam.offset, sx: 0, sy: 0, sw: 0 });
+          var tx = far ? far.x : R_W / 2 + (beam.offset - rPlayerX) * 190;
+          var ty = far ? far.y - 26 : R_HORIZON + 16;
+          rctx.save();
+          rctx.globalAlpha = clamp(beam.t / 0.1, 0, 1);
+          rctx.lineCap = "round";
+          rctx.shadowColor = "#ff3d77";
+          rctx.shadowBlur = 22;
+          rctx.strokeStyle = "rgba(255,61,119,0.75)";
+          rctx.lineWidth = 11;
+          rctx.beginPath();
+          rctx.moveTo(R_W / 2, R_H - 218);
+          rctx.lineTo(tx, ty);
+          rctx.stroke();
+          rctx.strokeStyle = "#ffffff";
+          rctx.lineWidth = 3.5;
+          rctx.beginPath();
+          rctx.moveTo(R_W / 2, R_H - 218);
+          rctx.lineTo(tx, ty);
+          rctx.stroke();
+          rctx.restore();
+        });
+
+        // Projectiles: tracers, missiles, bombs
+        rBullets.forEach(function (b) {
+          var s = entityScreen(b);
+          if (!s) return;
+          if (b.kind === "bomb") {
+            var prog = clamp(b.age / 0.78, 0, 1);
+            var lift = Math.sin(prog * Math.PI) * Math.min(170, s.halfW * 0.6 + 40);
+            var br = clamp(s.scale * 300 * (R_W / 2), 4, 40);
+            rctx.fillStyle = "rgba(0,0,0,0.4)";
+            rctx.beginPath();
+            rctx.ellipse(s.x, s.y, br * 1.1, br * 0.32, 0, 0, Math.PI * 2);
+            rctx.fill();
+            b.sx = s.x; b.sy = s.y - lift;
+            rctx.save();
+            rctx.shadowColor = "#c792ff";
+            rctx.shadowBlur = 18;
+            rctx.fillStyle = "#1c1c2c";
+            rctx.beginPath();
+            rctx.arc(s.x, s.y - lift, br, 0, Math.PI * 2);
+            rctx.fill();
+            rctx.strokeStyle = "#c792ff";
+            rctx.lineWidth = 2;
+            rctx.stroke();
+            rctx.fillStyle = "#ffd60a";
+            rctx.beginPath();
+            rctx.arc(s.x + br * 0.4, s.y - lift - br * 0.95, Math.max(2, br * 0.28), 0, Math.PI * 2);
+            rctx.fill();
+            rctx.restore();
+          } else if (b.kind === "missile") {
+            var mr2 = clamp(s.scale * 340 * (R_W / 2), 4, 46);
+            var my = s.y - mr2 * 1.5;
+            b.sx = s.x; b.sy = my;
+            rctx.save();
+            rctx.shadowColor = "#ff8a3d";
+            rctx.shadowBlur = 20;
+            var flame = mr2 * (1.5 + 0.5 * Math.sin(rTime * 40));
+            var fg = rctx.createLinearGradient(0, my, 0, my + flame);
+            fg.addColorStop(0, "#ffffff");
+            fg.addColorStop(0.35, "#ffb347");
+            fg.addColorStop(1, "rgba(255,61,119,0)");
+            rctx.fillStyle = fg;
+            rctx.beginPath();
+            rctx.moveTo(s.x - mr2 * 0.42, my + mr2 * 0.3);
+            rctx.quadraticCurveTo(s.x, my + flame, s.x + mr2 * 0.42, my + mr2 * 0.3);
+            rctx.closePath();
+            rctx.fill();
+            rctx.fillStyle = "#e8edf7";
+            rctx.beginPath();
+            rctx.ellipse(s.x, my, mr2 * 0.52, mr2 * 0.78, 0, 0, Math.PI * 2);
+            rctx.fill();
+            rctx.fillStyle = "#ff3b30";
+            rctx.beginPath();
+            rctx.ellipse(s.x, my - mr2 * 0.52, mr2 * 0.34, mr2 * 0.34, 0, 0, Math.PI * 2);
+            rctx.fill();
+            rctx.fillStyle = "#ff8a3d";
+            [-1, 1].forEach(function (side) {
+              rctx.beginPath();
+              rctx.moveTo(s.x + side * mr2 * 0.4, my + mr2 * 0.1);
+              rctx.lineTo(s.x + side * mr2 * 0.95, my + mr2 * 0.75);
+              rctx.lineTo(s.x + side * mr2 * 0.38, my + mr2 * 0.72);
+              rctx.closePath();
+              rctx.fill();
+            });
+            rctx.restore();
+          } else {
+            var prev = entityScreen({
+              z: increasePos(b.z, -720, trackLength),
+              offset: b.offset - b.vx * 0.08, sx: 0, sy: 0, sw: 0
+            });
+            var py2 = prev ? prev.y - prev.halfW * 0.16 : s.y + 44;
+            var px2 = prev ? prev.x : s.x;
+            var ty2 = s.y - s.halfW * 0.16;
+            b.sx = s.x; b.sy = ty2;
+            rctx.save();
+            rctx.lineCap = "round";
+            rctx.shadowColor = "#ffd60a";
+            rctx.shadowBlur = 12;
+            rctx.strokeStyle = "rgba(255,170,40,0.85)";
+            rctx.lineWidth = clamp(s.scale * 2600, 1.4, 5.5);
+            rctx.beginPath();
+            rctx.moveTo(px2, py2);
+            rctx.lineTo(s.x, ty2);
+            rctx.stroke();
+            rctx.strokeStyle = "#ffffff";
+            rctx.lineWidth = clamp(s.scale * 1300, 0.8, 2.6);
+            rctx.beginPath();
+            rctx.moveTo(px2, py2);
+            rctx.lineTo(s.x, ty2);
+            rctx.stroke();
+            rctx.restore();
+          }
+        });
+
+        // Player car, large at bottom centre; rises + grows on a jump,
+        // with a shrinking ground shadow underneath.
+        var speedPercent = rSpeed / MAX_SPEED;
+        var bounce = reducedMotion ? 0 : Math.sin(rTime * 26) * speedPercent * 1.7;
+        if (Math.abs(rPlayerX) > PLAYER_MAX_X - 0.04 && rJumpT < 0 &&
+            rSpeed > 2000 && !reducedMotion) {
+          bounce += Math.sin(rTime * 55) * 2.6; // rumble-strip shake
+        }
+        var playerXpx = R_W / 2 + rTilt * 15;
+        var groundYpx = R_H - 42 + bounce;
+        var playerYpx = groundYpx - rJumpH;
+        if (rJumpH > 4) {
+          rctx.save();
+          rctx.fillStyle = "rgba(0,0,0," + (0.42 - rJumpH / 150 * 0.24) + ")";
+          rctx.beginPath();
+          rctx.ellipse(playerXpx, groundYpx + 6,
+            104 - rJumpH * 0.28, 17 - rJumpH * 0.05, 0, 0, Math.PI * 2);
+          rctx.fill();
+          rctx.restore();
+        }
+        if (!rPlayerDead) {
+          rctx.save();
+          if (rInvuln > 0 && rState === "playing" && Math.floor(rTime * 13) % 2 === 0) {
+            rctx.globalAlpha = 0.45;
+          }
+          rctx.translate(playerXpx, playerYpx);
+          rctx.rotate(rTilt * 0.045);
+          rctx.translate(-playerXpx, -playerYpx);
+          drawCarShape(playerXpx, playerYpx, 216, "#1287d8", "sport", {
+            player: true,
+            brake: rInput.brake && rState === "playing",
+            nitro: rInput.nitro && rNitro > 0 && rState === "playing" && rSpeed > 800
+          });
+          rctx.restore();
+        }
+
+        // Mini leaderboard (all 10) + big position/lap chip
+        if (rState === "countdown" || rState === "playing" ||
+            rState === "paused" || rState === "finished") {
+          var standings = getStandings();
+          rctx.save();
+          var lw = 118, rowH = 16.5, lh = 24 + standings.length * rowH + 5;
+          rctx.fillStyle = "rgba(10,6,24,0.68)";
+          rRound(8, 8, lw, lh, 12);
+          rctx.fill();
+          rctx.strokeStyle = "rgba(255,255,255,0.18)";
+          rctx.lineWidth = 1;
+          rRound(8, 8, lw, lh, 12);
+          rctx.stroke();
+          rctx.fillStyle = "#ffd60a";
+          rctx.font = "900 12px Arial, sans-serif";
+          rctx.textAlign = "left";
+          rctx.textBaseline = "middle";
+          rctx.fillText("🏆 အဆင့် · LAP " + Math.min(rLap, curMap().laps) + "/" + curMap().laps, 15, 20);
+          standings.forEach(function (row, idx) {
+            var ry = 36 + idx * rowH;
+            if (row.isPlayer) {
+              rctx.fillStyle = "rgba(56,225,255,0.28)";
+              rRound(12, ry - 8, lw - 8, 16, 8);
+              rctx.fill();
+            }
+            rctx.fillStyle = row.isPlayer ? "#ffffff" : "rgba(255,255,255,0.82)";
+            rctx.font = (row.isPlayer ? "900 " : "700 ") + "12px Arial, sans-serif";
+            rctx.textAlign = "left";
+            rctx.fillText((idx + 1) + ".", 16, ry);
+            rctx.fillStyle = row.color;
+            rctx.beginPath();
+            rctx.arc(38, ry, 4.5, 0, Math.PI * 2);
+            rctx.fill();
+            rctx.fillStyle = row.isPlayer ? "#ffffff" : "rgba(255,255,255,0.88)";
+            rctx.fillText(row.name + (row.dead ? " 💥" : row.finished ? " 🏁" : ""), 47, ry);
+          });
+          // Big position chip, top-right over the sky
+          var posText = rPosition + " / 10";
+          rctx.font = "italic 900 30px 'Arial Black', Arial, sans-serif";
+          var posW = rctx.measureText(posText).width + 30;
+          rctx.fillStyle = "rgba(10,6,24,0.72)";
+          rRound(R_W - posW - 8, 8, posW, 52, 14);
+          rctx.fill();
+          rctx.strokeStyle = rPosition <= 3 ? "#ffd60a" : "rgba(255,255,255,0.25)";
+          rctx.lineWidth = 2;
+          rRound(R_W - posW - 8, 8, posW, 52, 14);
+          rctx.stroke();
+          rctx.fillStyle = rPosition <= 3 ? "#ffd60a" : "#ffffff";
+          rctx.textAlign = "center";
+          rctx.fillText(posText, R_W - posW / 2 - 8, 30);
+          rctx.font = "800 11px Arial, sans-serif";
+          rctx.fillStyle = "rgba(255,255,255,0.85)";
+          rctx.fillText("LAP " + Math.min(rLap, curMap().laps) + "/" + curMap().laps +
+            " · " + fmtRaceTime(rRaceTime), R_W - posW / 2 - 8, 50);
+          rctx.restore();
+        }
+
+        // Particles
+        rParticles.forEach(function (p) {
+          var k = p.age / p.life;
+          rctx.save();
+          if (p.ring) {
+            rctx.globalAlpha = (1 - k) * 0.85;
+            rctx.strokeStyle = p.color;
+            rctx.lineWidth = 4 * (1 - k) + 1;
+            rctx.shadowColor = p.color;
+            rctx.shadowBlur = 16;
+            rctx.beginPath();
+            rctx.arc(p.x, p.y, p.size * (0.25 + k * 0.95), 0, Math.PI * 2);
+            rctx.stroke();
+          } else {
+            rctx.globalAlpha = 1 - k;
+            rctx.fillStyle = p.color;
+            rctx.shadowColor = p.color;
+            rctx.shadowBlur = 9;
+            rctx.beginPath();
+            rctx.arc(p.x, p.y, p.size * (1 - k * 0.55), 0, Math.PI * 2);
+            rctx.fill();
+          }
+          rctx.restore();
+        });
+        // Floating score text
+        rFloaters.forEach(function (f) {
+          rctx.save();
+          rctx.globalAlpha = 1 - f.age / 1.05;
+          rctx.fillStyle = f.color;
+          rctx.font = "900 21px Arial, sans-serif";
+          rctx.textAlign = "center";
+          rctx.shadowColor = "rgba(0,0,0,0.7)";
+          rctx.shadowBlur = 6;
+          rctx.fillText(f.text, f.x, f.y - f.age * 52);
+          rctx.restore();
+        });
+
+        // Speed lines at high speed / nitro
+        if ((speedPercent > 0.74 || (rInput.nitro && rNitro > 0)) &&
+            rState === "playing" && !reducedMotion) {
+          rctx.save();
+          rctx.strokeStyle = "rgba(190,240,255,0.4)";
+          rctx.lineWidth = 2;
+          rctx.lineCap = "round";
+          for (var li2 = 0; li2 < 14; li2++) {
+            var seed = hash01(li2 * 31 + Math.floor(rTime * 9));
+            var ang = seed * Math.PI * 2;
+            var rad = 215 + hash01(li2 * 7 + Math.floor(rTime * 9)) * 150;
+            var cx2 = R_W / 2 + Math.cos(ang) * rad;
+            var cy2 = R_H * 0.52 + Math.sin(ang) * rad * 1.25;
+            rctx.beginPath();
+            rctx.moveTo(cx2, cy2);
+            rctx.lineTo(cx2 + Math.cos(ang) * 42, cy2 + Math.sin(ang) * 54);
+            rctx.stroke();
+          }
+          rctx.restore();
+        }
+
+        // Countdown 3-2-1, GO flash, respawn timer
+        if (rState === "countdown" || rGoTimer > 0 || rPlayerDead) {
+          rctx.save();
+          rctx.textAlign = "center";
+          rctx.textBaseline = "middle";
+          var bigText = "", bigColor = "#ffffff", subText = "";
+          if (rState === "countdown") {
+            var cnum = Math.ceil(rCountdown - 0.6);
+            bigText = cnum >= 1 ? String(cnum) : "GO!";
+            bigColor = cnum >= 1 ? "#ffd60a" : "#a6ff4d";
+            subText = curMap().name + " · " + curMap().laps + " ပတ် · ၁၀ စီး";
+          } else if (rPlayerDead) {
+            bigText = String(Math.max(1, Math.ceil(rRespawnTimer)));
+            bigColor = "#ff8a80";
+            subText = "💥 ပြန်ပေါ်လာမယ်… အဆင့် " + rPosition + "/10";
+          } else {
+            bigText = "GO!";
+            bigColor = "#a6ff4d";
+          }
+          rctx.shadowColor = "rgba(0,0,0,0.75)";
+          rctx.shadowBlur = 18;
+          rctx.fillStyle = bigColor;
+          rctx.font = "italic 900 104px 'Arial Black', Arial, sans-serif";
+          rctx.fillText(bigText, R_W / 2, R_H * 0.40);
+          if (subText) {
+            rctx.font = "900 19px Arial, sans-serif";
+            rctx.fillStyle = "#ffffff";
+            rctx.fillText(subText, R_W / 2, R_H * 0.40 + 72);
+          }
+          rctx.restore();
+        }
+
+        // Vignette + damage flash + low-health pulse
+        var vig = rctx.createRadialGradient(R_W / 2, R_H * 0.52, R_H * 0.34, R_W / 2, R_H * 0.52, R_H * 0.78);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(0,0,0,0.38)");
+        rctx.fillStyle = vig;
+        rctx.fillRect(0, 0, R_W, R_H);
+        var danger = rDamageFlash * 0.4 +
+          (rState === "playing" && !rPlayerDead && rHealth < 30 ? 0.14 + 0.1 * Math.sin(rTime * 6) : 0);
+        if (danger > 0.02) {
+          var red = rctx.createRadialGradient(R_W / 2, R_H * 0.52, R_H * 0.3, R_W / 2, R_H * 0.52, R_H * 0.75);
+          red.addColorStop(0, "rgba(255,30,60,0)");
+          red.addColorStop(1, "rgba(255,30,60," + clamp(danger, 0, 0.5).toFixed(3) + ")");
+          rctx.fillStyle = red;
+          rctx.fillRect(0, 0, R_W, R_H);
+        }
+        rctx.restore();
+      }
+
+      function raceFrame(ts) {
+        requestAnimationFrame(raceFrame);
+        if (currentScreen !== "race") { rLastTs = ts; updateEngine(); return; }
+        if (!rLastTs) rLastTs = ts;
+        var dt = Math.min(0.05, (ts - rLastTs) / 1000);
+        rLastTs = ts;
+        if (rState === "playing") {
+          updateRace(dt);
+          updateRaceEffects(dt);
+        } else if (rState === "countdown") {
+          updateCountdown(dt);
+          updateRaceEffects(dt);
+        } else if (rState === "finished") {
+          updateFinished(dt);
+          updateRaceEffects(dt);
+        } else if (rState === "ready") {
+          rTime += dt;
+          updateRaceEffects(dt);
+        }
+        updateEngine();
+        renderRace(ts);
+      }
+
       /* ---------------- CGM Games home: categories + game catalog ----------------
          To add a future game: add one entry to GAMES (with its category ids
          and card art) and wire its open() to that game's screen. Categories
@@ -1359,6 +4516,32 @@
             '<circle cx="154" cy="108" r="2.8" fill="rgba(255,255,255,0.8)"/>' +
             "</svg>",
           open: function () { showScreen("game"); }
+        },
+        {
+          id: "racing",
+          title: "Racing",
+          categories: ["arcade", "action"],
+          desc: "၁၀ စီး circuit ပြိုင် · ပတ်ရေနဲ့ မောင်း၊ ပြိုင်ရင်း ပစ် — 1/2/3 ရမှ နောက် map ပွင့်",
+          artBg: "radial-gradient(120% 130% at 50% 0%, #3b1160 0%, #12082e 72%)",
+          art:
+            '<svg viewBox="0 0 200 150" role="img" aria-label="Racing">' +
+            '<circle cx="152" cy="34" r="20" fill="#ff7a45"/>' +
+            '<path d="M62 150 L92 66 L108 66 L138 150 Z" fill="#262640"/>' +
+            '<path d="M62 150 L92 66" stroke="#ff2e88" stroke-width="5"/>' +
+            '<path d="M138 150 L108 66" stroke="#38e1ff" stroke-width="5"/>' +
+            '<path d="M100 142 L100 128 M100 116 L100 104 M100 94 L100 84" stroke="#ffe98a" stroke-width="4" stroke-linecap="round"/>' +
+            '<rect x="58" y="98" width="84" height="34" rx="11" fill="#1287d8"/>' +
+            '<path d="M72 100 L80 78 L120 78 L128 100 Z" fill="#10263f"/>' +
+            '<rect x="52" y="72" width="96" height="9" rx="4" fill="#14141f"/>' +
+            '<rect x="62" y="112" width="24" height="7" rx="3" fill="#ff2244"/>' +
+            '<rect x="114" y="112" width="24" height="7" rx="3" fill="#ff2244"/>' +
+            '<rect x="93" y="98" width="6" height="34" fill="#ffffff"/>' +
+            '<rect x="102" y="98" width="6" height="34" fill="#ffffff"/>' +
+            '<rect x="20" y="52" width="30" height="30" rx="5" fill="#f97316" stroke="#ffd60a" stroke-width="3"/>' +
+            '<text x="35" y="76" text-anchor="middle" font-family="Arial Black, Arial" font-size="24" font-weight="900" fill="#ffffff">?</text>' +
+            '<path d="M168 96 l4 10 10 1 -8 7 2 10 -8 -6 -8 6 2 -10 -8 -7 10 -1 Z" fill="#ffd60a"/>' +
+            "</svg>",
+          open: function () { showScreen("race"); }
         }
       ];
 
@@ -1414,6 +4597,7 @@
           card.setAttribute("aria-label", game.title + " ဆော့မယ်");
           var meta = game.categories.map(categoryLabel).join(" · ");
           if (game.id === "snake" && best > 0) meta = "အကောင်းဆုံး " + best;
+          if (game.id === "racing") meta = "Map " + raceUnlocked + "/6 ပွင့်ပြီး · ၁၀ စီး ပြိုင်";
           card.innerHTML =
             '<div class="card-art" style="background:' + game.artBg + '">' + game.art + "</div>" +
             '<div class="card-body">' +
@@ -1445,12 +4629,19 @@
         currentScreen = name;
         document.getElementById("homeScreen").classList.toggle("active", name === "home");
         document.getElementById("gameScreen").classList.toggle("active", name === "game");
+        document.getElementById("raceScreen").classList.toggle("active", name === "race");
         if (name === "home") {
           if (started && !over && !paused) setPaused(true, true);
-          renderHome(); // refresh best score on the card
-        } else {
+          if (rState === "playing" || rState === "countdown") raceSetPaused(true, true);
+          renderHome(); // refresh best scores on the cards
+        } else if (name === "game") {
           lastTs = 0;
           if (over) reset();
+        } else if (name === "race") {
+          rLastTs = 0;
+          if (rState === "ready") showMapSelect();
+          // paused / finished keep their overlay; countdown/playing resume
+          updateRaceHud();
         }
         updateTelegramBackButton();
       }
@@ -1466,7 +4657,7 @@
       function updateTelegramBackButton() {
         if (!tg || !tg.BackButton) return;
         try {
-          if (currentScreen === "game") tg.BackButton.show();
+          if (currentScreen !== "home") tg.BackButton.show();
           else tg.BackButton.hide();
         } catch (e) { /* ignore */ }
       }
@@ -1480,18 +4671,89 @@
           if (tg.BackButton) {
             tg.BackButton.onClick(function () { showScreen("home"); });
           }
+          if (tg.onEvent) {
+            tg.onEvent("fullscreenChanged", updateFsButtons);
+            tg.onEvent("fullscreenFailed", function () {
+              showFsMessage("အပြည့်မြင် မရပါ — Telegram version အသစ် လိုပါတယ်");
+            });
+          }
           updateTelegramBackButton();
         } catch (e) { /* ignore: normal browser behaviour continues */ }
       }
+
+      /* ---------------- Full screen (⛶ အပြည့်မြင်) ----------------
+         Telegram: expand + requestFullscreen (Bot API 8.0+).
+         Browser: Fullscreen API with webkit fallback. Full screen
+         needs the user's tap, so this only runs from the buttons. */
+      function inTelegram() {
+        return !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown")));
+      }
+      function isFullscreen() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+          (inTelegram() && tg.isFullscreen));
+      }
+      function updateFsButtons() {
+        var on = isFullscreen();
+        ["homeFsBtn", "snakeFsBtn", "raceFsBtn"].forEach(function (id) {
+          var btn = document.getElementById(id);
+          if (btn) btn.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      }
+      function showFsMessage(msg) {
+        if (currentScreen === "game") setStatus(msg, null, 3000);
+        else if (currentScreen === "race") setRaceStatus(msg);
+        else document.getElementById("fsMsg").textContent = msg;
+      }
+      function toggleFullscreen() {
+        ensureAudio();
+        sfx("click");
+        buzz(10);
+        try {
+          if (isFullscreen()) {
+            if (inTelegram() && tg.exitFullscreen) tg.exitFullscreen();
+            else if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            return;
+          }
+          if (inTelegram()) {
+            if (tg.expand) tg.expand();
+            if (tg.requestFullscreen) { tg.requestFullscreen(); return; }
+            showFsMessage("အကျယ်ဆုံး ဖွင့်ထားပြီ — အပြည့်မြင်က Telegram version အသစ်မှ ရမယ်");
+            return;
+          }
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (!req) {
+            showFsMessage("အပြည့်မြင် မရပါ — ဒီ browser က ခွင့်မပြုပါ");
+            return;
+          }
+          var result = req.call(el);
+          if (result && result.catch) {
+            result.catch(function () {
+              showFsMessage("အပြည့်မြင် မရပါ — ဒီ browser က ခွင့်မပြုပါ");
+            });
+          }
+        } catch (e) {
+          showFsMessage("အပြည့်မြင် မရပါ — ဒီ browser က ခွင့်မပြုပါ");
+        }
+      }
+      ["homeFsBtn", "snakeFsBtn", "raceFsBtn"].forEach(function (id) {
+        document.getElementById(id).addEventListener("click", toggleFullscreen);
+      });
+      document.addEventListener("fullscreenchange", updateFsButtons);
+      document.addEventListener("webkitfullscreenchange", updateFsButtons);
 
       /* ---------------- Init ---------------- */
       loadPrefs();
       applyTheme(themeKey);
       updateSoundBtn();
       reset();
+      selectedMap = Math.max(0, Math.min(raceUnlocked - 1, raceMapSel));
+      showMapSelect();
       renderHome();
       initTelegram();
       requestAnimationFrame(frame);
+      requestAnimationFrame(raceFrame);
     </script>
   </body>
 </html>
