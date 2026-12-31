@@ -2396,6 +2396,37 @@
           });
         }
         trackLength = segments.length * SEG_LEN;
+        rMinimap = null; // rebuild outline for this map
+      }
+      /* Minimap outline: integrate segment curves into a closed-ish
+         top-down loop, normalized into a unit box (cached per map). */
+      var rMinimap = null;
+      function buildMinimap() {
+        var pts = [], x = 0, y = 0, heading = -Math.PI / 2;
+        var minX = 0, maxX = 0, minY = 0, maxY = 0;
+        segments.forEach(function (seg) {
+          heading += seg.curve * 0.0038;
+          x += Math.cos(heading); y += Math.sin(heading);
+          pts.push({ x: x, y: y });
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        });
+        var w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
+        pts.forEach(function (pt) {
+          pt.x = (pt.x - minX) / w; pt.y = (pt.y - minY) / h;
+        });
+        rMinimap = pts;
+        return pts;
+      }
+      function minimapPoint(progress) {
+        var pts = rMinimap || buildMinimap();
+        var frac = ((progress % trackLength) + trackLength) % trackLength / trackLength;
+        var idx = frac * pts.length;
+        var i0 = Math.floor(idx) % pts.length;
+        var i1 = (i0 + 1) % pts.length;
+        var f = idx - Math.floor(idx);
+        return { x: pts[i0].x + (pts[i1].x - pts[i0].x) * f,
+                 y: pts[i0].y + (pts[i1].y - pts[i0].y) * f };
       }
       buildRaceTrack();
       function findSegment(z) {
@@ -2412,11 +2443,11 @@
       var SPELLS = {
         none:      { icon: "🪄", name: "Spell မရှိ", desc: "✦ box စားမှ ရမယ်", color: "#8a7a9c" },
         fireball:  { icon: "🔥", name: "မီးလုံး", desc: "ရှေ့ကားကို လည်ထွက်စေ", color: "#ff7a45" },
-        ice:       { icon: "❄️", name: "ရေခဲ", desc: "အနီးကားတွေ ခဏခဲသွား", color: "#7dd3fc" },
+        ice:       { icon: "❄️", name: "ရေခဲ", desc: "ရှေ့ကားတွေ ခဏခဲသွား", color: "#7dd3fc" },
         lightning: { icon: "⚡", name: "မိုးကြိုး", desc: "ရှေ့ကားကို မိုးကြိုးပစ်", color: "#ffd60a" },
         shield:    { icon: "🛡️", name: "ဒိုင်း", desc: "တိုက်ခိုက်မှု တစ်ချက် ကာ", color: "#38e1ff" },
         magnet:    { icon: "🧲", name: "သံလိုက်", desc: "Nitro/box တွေ ဆွဲယူ", color: "#ff3d77" },
-        tornado:   { icon: "🌀", name: "လေပွေ", desc: "ပတ်ဝန်းကျင်ကား လည်ထွက်", color: "#2dd4bf" },
+        tornado:   { icon: "🌀", name: "လေပွေ", desc: "ရှေ့ကို ပြေးပြီး လည်ထွက်စေ", color: "#2dd4bf" },
         turbo:     { icon: "💨", name: "တာဘို", desc: "ချက်ချင်း အရှိန်တက်", color: "#a6ff4d" }
       };
       var SPELL_POOL = ["fireball", "fireball", "ice", "lightning",
@@ -2438,6 +2469,7 @@
       var rCoinPickups = [], rRamps = []; // retired pickups, kept empty
       var rParticles = [], rFloaters = [], rBolts = [], rFxShots = [];
       var rSpell = "none"; // held spell id, cast with the CAST button
+      var rRoulette = null; // box roulette: {t,dur,final,shown,tick} while shuffling
       var rShieldT = 0, rMagnetT = 0, rTurboT = 0; // active spell effects
       var rPlayerSpinT = 0, rPlayerFreezeT = 0; // hit by a rival spell
       var rAiCastCd = 9; // global gate so rival casts stay fair
@@ -2504,15 +2536,16 @@
         raceTimeVal.textContent = fmtRaceTime(rRaceTime);
         raceHealthFill.style.width = clamp(rHealth, 0, 100) + "%";
         raceNitroFill.style.width = clamp(rNitro, 0, 100) + "%";
-        var sp = SPELLS[rSpell];
-        raceSpellName.textContent = sp.icon + " " + sp.name;
+        var sp = rRoulette ? SPELLS[rRoulette.shown] : SPELLS[rSpell];
+        raceSpellName.textContent = rRoulette ?
+          "🎲 " + sp.icon + " " + sp.name + " …" : sp.icon + " " + sp.name;
         raceSpellPill.style.borderColor = sp.color;
         var active = [];
         if (rShieldT > 0) active.push("🛡️" + Math.ceil(rShieldT));
         if (rMagnetT > 0) active.push("🧲" + Math.ceil(rMagnetT));
         if (rTurboT > 0) active.push("💨" + Math.ceil(rTurboT));
         raceSpellSub.textContent = active.length ? active.join(" · ") + " စက္ကန့်" :
-          (rSpell === "none" ? sp.desc : sp.desc + " · CAST နှိပ်");
+          (rRoulette ? "ဘာရမလဲ ရွေးနေတယ်…" : rSpell === "none" ? SPELLS.none.desc : sp.desc + " · CAST နှိပ်");
         raceCastBtnEl.classList.toggle("is-empty", rSpell === "none");
         raceCastBtnEl.classList.toggle("has-spell", rSpell !== "none");
         var castLabel = (rSpell === "none" ? "🪄" : sp.icon) + " သုံး<small>CAST</small>";
@@ -2710,22 +2743,50 @@
         updateRaceHud();
       }
       function giveRandomSpell() {
+        if (rRoulette) return;
         var id = SPELL_POOL[Math.floor(Math.random() * SPELL_POOL.length)];
-        if (id === rSpell) {
-          id = SPELL_POOL[Math.floor(Math.random() * SPELL_POOL.length)];
-        }
-        var sp = SPELLS[id];
-        rSpell = id;
-        showRaceBanner(sp.icon + " " + sp.name + " ရပြီ!<small>" + sp.desc + "</small>", 1500);
-        setRaceStatus("✦ " + sp.icon + " " + sp.name + " ရပြီ — CAST နှိပ်ပြီး သုံး!", "good");
-        raceFloater(R_W / 2, R_H - 255, sp.icon + " " + sp.name + "!", sp.color);
+        // Roulette: shuffle weapon icons/names fast, slowing down,
+        // then settle on the granted weapon (shown under 6/10 HUD).
+        rRoulette = { t: 0, dur: 1.15, final: id, shown: id, tick: 0 };
+        setRaceStatus("🎲 Spell box! ဘာရမလဲ…", "good");
         sfx("spell");
-        buzz([35, 40, 35, 40, 70]);
-        burstScreen(R_W / 2, R_H - 105, sp.color, 34, 360, "spark");
-        burstScreen(R_W / 2, R_H - 105, "#ffffff", 16, 260);
-        ringScreen(R_W / 2, R_H - 100, sp.color, 150, 0.55);
-        ringScreen(R_W / 2, R_H - 100, "#ffffff", 96, 0.55);
+        buzz([25, 30, 25]);
         updateRaceHud();
+      }
+      function updateRoulette(dt) {
+        if (!rRoulette) return;
+        rRoulette.t += dt;
+        rRoulette.tick -= dt;
+        if (rRoulette.t >= rRoulette.dur) {
+          var id = rRoulette.final;
+          rRoulette = null;
+          var sp = SPELLS[id];
+          rSpell = id;
+          showRaceBanner(sp.icon + " " + sp.name + " ရပြီ!<small>" + sp.desc + "</small>", 1500);
+          setRaceStatus("✦ " + sp.icon + " " + sp.name + " ရပြီ — CAST နှိပ်ပြီး သုံး!", "good");
+          raceFloater(R_W / 2, R_H - 255, sp.icon + " " + sp.name + "!", sp.color);
+          sfx("spell");
+          buzz([35, 40, 35, 40, 70]);
+          burstScreen(R_W / 2, R_H - 105, sp.color, 34, 360, "spark");
+          burstScreen(R_W / 2, R_H - 105, "#ffffff", 16, 260);
+          ringScreen(R_W / 2, R_H - 100, sp.color, 150, 0.55);
+          ringScreen(R_W / 2, R_H - 100, "#ffffff", 96, 0.55);
+          updateRaceHud();
+          return;
+        }
+        if (rRoulette.tick <= 0) {
+          var ids = ["fireball", "ice", "lightning", "shield", "magnet", "tornado", "turbo"];
+          var next = rRoulette.shown;
+          while (next === rRoulette.shown) {
+            next = ids[Math.floor(Math.random() * ids.length)];
+          }
+          rRoulette.shown = next;
+          // shuffle slows as it nears the settle
+          var frac = rRoulette.t / rRoulette.dur;
+          rRoulette.tick = 0.055 + frac * frac * 0.16;
+          buzz(6);
+          updateRaceHud();
+        }
       }
       function nearestCarAhead(maxDz) {
         var bestCar = null, bestDz = maxDz || 11500;
@@ -2839,6 +2900,11 @@
       /* CAST button: use the held spell. */
       function castSpell() {
         if (rState !== "playing" || rPlayerDead || rCastCd > 0) return;
+        if (rRoulette) {
+          setRaceStatus("🎲 ခဏစောင့် — လက်နက် ရွေးနေတယ်…");
+          buzz(8);
+          return;
+        }
         var id = rSpell;
         if (id === "none") {
           rCastCd = 0.4;
@@ -2863,7 +2929,7 @@
           rCars.forEach(function (car) {
             if (car.dead || car.finished) return;
             var gap = car.progress - rProgress;
-            if (gap > -2600 && gap < 9800) {
+            if (gap > 200 && gap < 9800) { // FORWARD only
               if (car.shield) { damageCar(car, 0); return; }
               car.freezeT = Math.max(car.freezeT, 2.4);
               car.speed *= 0.45;
@@ -2873,7 +2939,7 @@
             }
           });
           rFxShots.push({ kind: "icewave", x1: R_W / 2, y1: R_H - 60,
-            x2: R_W / 2, y2: R_H - 60, t: 0, dur: 0.75, fromName: "" });
+            x2: R_W / 2, y2: R_H - 340, t: 0, dur: 0.75, fromName: "" });
           frostAt(R_W / 2, R_H - 105, 130);
           screenFlash("#bae6fd", 0.3);
           rHitStop = Math.max(rHitStop, 0.045);
@@ -2881,17 +2947,9 @@
           buzz([40, 40, 80]);
           if (frozen) triggerTaunt();
           setRaceStatus(frozen ? "❄️ ပြိုင်ဘက် " + frozen + " စီး ခဲသွားပြီ!" :
-            "❄️ အနီးမှာ ကားမရှိလို့ လွတ်သွားတယ်", frozen ? "good" : "");
+            "❄️ ရှေ့မှာ ကားမရှိလို့ လွတ်သွားတယ်", frozen ? "good" : "");
         } else if (id === "lightning") {
-          var target = nearestCarAhead(30000);
-          if (!target) { // leading: strike the closest chaser instead
-            var bestGap = -1e9;
-            rCars.forEach(function (car) {
-              if (car.dead || car.finished) return;
-              var gap = car.progress - rProgress;
-              if (gap > bestGap) { bestGap = gap; target = car; }
-            });
-          }
+          var target = nearestCarAhead(30000); // FORWARD only: never strike behind
           if (target) {
             rBolts.push({ car: target, player: false, t: 0.46, seed: Math.random() * 100 });
             screenFlash("#fff7cc", 0.5);
@@ -2901,6 +2959,8 @@
               Math.max(64, target.sw * 1.05));
             if (!damageCar(target, 1)) { spinOutCar(target, 0.95, "⚡"); triggerTaunt(); }
             setRaceStatus("⚡ " + target.name + " ကို မိုးကြိုးပစ်လိုက်ပြီ!", "good");
+          } else {
+            setRaceStatus("⚡ ရှေ့မှာ ကားမရှိလို့ လွတ်သွားတယ်");
           }
           sfx("thunder");
           buzz([60, 40, 100]);
@@ -2922,27 +2982,14 @@
           buzz([30, 40, 30, 40, 60]);
           setRaceStatus("🧲 သံလိုက် ဖွင့်ပြီ — Nitro/box တွေ ဆွဲယူနေပြီ!", "good");
         } else if (id === "tornado") {
-          var spun = 0;
-          rCars.forEach(function (car) {
-            if (car.dead || car.finished) return;
-            if (Math.abs(car.progress - rProgress) < 5400) {
-              if (car.shield) { damageCar(car, 0); return; }
-              spinOutCar(car, 1.6, "🌀");
-              car.targetOffset = clamp(car.offset +
-                (car.offset >= rPlayerX ? 0.62 : -0.62), -0.68, 0.68);
-              spun += 1;
-            }
-          });
-          rFxShots.push({ kind: "tornado", x1: R_W / 2, y1: R_H - 36,
-            x2: R_W / 2, y2: R_H - 36, t: 0, dur: 1.15, fromName: "" });
-          burstScreen(R_W / 2, R_H - 90, "#2dd4bf", 36, 430, "spark");
-          ringScreen(R_W / 2, R_H - 40, "#2dd4bf", 230, 0.3);
-          rShake = Math.max(rShake, 5);
+          // FORWARD only: the funnel spawns ahead of the fox and RUNS
+          // forward along the track, spinning every racer in its path.
+          var tor = addBullet("tornado", rPlayerX, 0, 6200, 1);
+          tor.hitNames = {};
+          tor.baseOffset = rPlayerX;
           sfx("tornado");
           buzz([50, 40, 50, 40, 90]);
-          if (spun) triggerTaunt();
-          setRaceStatus(spun ? "🌀 လေပွေ! ပြိုင်ဘက် " + spun + " စီး လည်ထွက်သွားပြီ!" :
-            "🌀 အနီးမှာ ကားမရှိလို့ လွတ်သွားတယ်", spun ? "good" : "");
+          setRaceStatus("🌀 လေပွေ ရှေ့ကို ပြေးသွားပြီ!", "good");
         } else if (id === "turbo") {
           rTurboT = 2.6;
           rSpeed = Math.min(13800, rSpeed + 2100);
@@ -3003,9 +3050,11 @@
         var car = candidates[Math.floor(Math.random() * candidates.length)];
         var id = car.heldSpell;
         var gap = car.progress - rProgress; // >0 rival ahead of player
-        // Hold offensive spells until they can actually reach the fox
-        if ((id === "fireball" && gap > 1800) ||
-            ((id === "ice" || id === "tornado") && Math.abs(gap) > 9500)) {
+        // FORWARD only: offensive spells are cast ahead, so a rival
+        // only fires when the fox is AHEAD of it (gap < 0) in range.
+        var offensive = id === "fireball" || id === "ice" ||
+          id === "tornado" || id === "lightning";
+        if (offensive && (gap > -400 || gap < -13000)) {
           car.castDelay = 1.6;
           return;
         }
@@ -3044,18 +3093,19 @@
           if (id === "ice") {
             frostAt(car.sx, car.sy - car.sw * 0.32, Math.max(70, car.sw * 1.1));
             rFxShots.push({ kind: "icewave", x1: car.sx, y1: car.sy,
-              x2: car.sx, y2: car.sy, t: 0, dur: 0.7, fromName: car.name });
+              x2: R_W / 2, y2: R_H - 90, t: 0, dur: 0.7, fromName: car.name });
           } else {
             rFxShots.push({ kind: "tornado", x1: car.sx, y1: car.sy,
-              x2: car.sx, y2: car.sy, t: 0, dur: 1.05, fromName: car.name });
+              x2: R_W / 2, y2: R_H - 90, t: 0, dur: 1.05, fromName: car.name });
             burstScreen(car.sx, car.sy - car.sw * 0.3, sp.color, 30, 380, "spark");
             ringScreen(car.sx, car.sy, sp.color, Math.max(80, car.sw * 1.3), 0.3);
           }
-          if (Math.abs(gap) < 6200) hitPlayerSpell(id, car.name);
+          if (gap < -400 && gap > -9500) hitPlayerSpell(id, car.name); // fox ahead of caster only
           else setRaceStatus(sp.icon + " " + car.name + " " + sp.name + " သုံးလိုက်ပြီ");
           rCars.forEach(function (other) {
             if (other === car || other.dead || other.finished) return;
-            if (Math.abs(other.progress - car.progress) < 4200) {
+            var oGap = other.progress - car.progress;
+            if (oGap > 200 && oGap < 6200) { // ahead of caster only
               if (id === "ice") { other.freezeT = Math.max(other.freezeT, 1.8); other.speed *= 0.5; }
               else spinOutCar(other, 1.2, "🌀");
             }
@@ -3101,6 +3151,7 @@
         rHealth = 0;
         rSpeed = 0;
         rSpell = "none";
+        rRoulette = null;
         rNitroBurn = false;
         rShieldT = 0; rMagnetT = 0; rTurboT = 0;
         rPlayerSpinT = 0; rPlayerFreezeT = 0;
@@ -3126,6 +3177,7 @@
         rKills = 0;
         rBullets = []; rParticles = []; rFloaters = []; rBolts = []; rFxShots = [];
         rSpell = "none";
+        rRoulette = null;
         rShieldT = 0; rMagnetT = 0; rTurboT = 0;
         rPlayerSpinT = 0; rPlayerFreezeT = 0; rAiCastCd = 9;
         rCastCd = 0; rMuzzle = 0; rShake = 0; rInvuln = 0; rDamageFlash = 0;
@@ -3455,7 +3507,7 @@
           }
           // Spells ONLY come from eating a box, and only into an
           // empty slot: with a spell held, the box stays for later.
-          if (!rPlayerDead && rSpell === "none" && !box.taken[box.nextK] &&
+          if (!rPlayerDead && rSpell === "none" && !rRoulette && !box.taken[box.nextK] &&
               Math.abs(box.nextProgress - rProgress) < 560 &&
               Math.abs(box.offset - rPlayerX) < reach) {
             box.taken[box.nextK] = true;
@@ -3491,6 +3543,38 @@
       function updateBullets(dt) {
         rBullets.forEach(function (b) {
           b.age += dt;
+          if (b.kind === "tornado") {
+            // Runs FORWARD along the track (faster than the fox),
+            // weaving slightly, spinning racers ahead in its path.
+            b.offset = clamp((b.baseOffset || 0) +
+              Math.sin(b.age * 3.4) * 0.22, -0.68, 0.68);
+            b.progress += dt * (rSpeed + b.vzRel);
+            b.z = modTrack(b.progress);
+            for (var ti5 = 0; ti5 < 3; ti5++) {
+              var da2 = Math.random() * 6.28, dh2 = Math.random();
+              spawnP({ x: b.sx + Math.cos(da2) * (14 + dh2 * 52),
+                y: b.sy - dh2 * 120,
+                vx: -Math.sin(da2) * 220, vy: -110 - Math.random() * 80,
+                life: 0.5, size: 2.5 + Math.random() * 4,
+                color: Math.random() < 0.5 ? "#2dd4bf" : "#c9b48a",
+                grav: 160, shape: "spark" });
+            }
+            rCars.forEach(function (car) {
+              if (car.dead || car.finished || b.hitNames[car.name]) return;
+              var cGap = car.progress - b.progress;
+              if (cGap > -300 && cGap < 900 &&
+                  Math.abs(b.offset - car.offset) < car.w / 2 + 0.34) {
+                b.hitNames[car.name] = true;
+                if (car.shield) { damageCar(car, 0); return; }
+                spinOutCar(car, 1.6, "🌀");
+                car.targetOffset = clamp(car.offset +
+                  (car.offset >= b.offset ? 0.62 : -0.62), -0.68, 0.68);
+                triggerTaunt();
+                setRaceStatus("🌀 လေပွေက " + car.name + " ကို လည်ထွက်စေပြီ!", "good");
+              }
+            });
+            return;
+          }
           // Fireball homes gently toward the car ahead
           if (!b.target || b.target.dead || b.target.finished) {
             b.target = nearestCarAhead(13000);
@@ -3538,8 +3622,10 @@
           }
         });
         rBullets = rBullets.filter(function (b) {
-          return b.age <= 2.6 && b.progress - rProgress > -800 &&
-            b.progress - rProgress < 17500;
+          var maxAge = b.kind === "tornado" ? 3.4 : 2.6;
+          var maxGap = b.kind === "tornado" ? 24000 : 17500;
+          return b.age <= maxAge && b.progress - rProgress > -800 &&
+            b.progress - rProgress < maxGap;
         });
         // Rival fireballs / tornado swirls travelling on screen
         rFxShots = rFxShots.filter(function (fx) {
@@ -3722,6 +3808,7 @@
         updateRivals(dt);
         updateAiSpells(dt);
         updatePickups(dt);
+        updateRoulette(dt);
         updateBullets(dt);
 
         // Player <-> rival collisions
@@ -5290,10 +5377,47 @@
           rctx.fill();
           rctx.restore();
         }
-        // Player fireball projectile
+        // Player projectiles: fireball + forward-running tornado
         rBullets.forEach(function (b) {
           var s = entityScreen(b);
           if (!s) return;
+          if (b.kind === "tornado") {
+            b.sx = s.x; b.sy = s.y;
+            var tScale = clamp(s.scale * (R_W / 2), 0.12, 1.15);
+            var fH2 = 235 * tScale, fTop2 = 118 * tScale, fBase2 = 30 * tScale;
+            rctx.save();
+            rctx.globalAlpha = 0.92;
+            var sway2 = Math.sin(rTime * 7) * 16 * tScale;
+            var cone2 = rctx.createLinearGradient(0, s.y - fH2, 0, s.y);
+            cone2.addColorStop(0, "rgba(45,212,191,0.36)");
+            cone2.addColorStop(0.7, "rgba(45,212,191,0.22)");
+            cone2.addColorStop(1, "rgba(201,180,138,0.32)");
+            rctx.fillStyle = cone2;
+            rctx.beginPath();
+            rctx.moveTo(s.x + sway2 - fTop2, s.y - fH2);
+            rctx.quadraticCurveTo(s.x - fBase2 * 1.7, s.y - fH2 * 0.45, s.x - fBase2, s.y);
+            rctx.lineTo(s.x + fBase2, s.y);
+            rctx.quadraticCurveTo(s.x + fBase2 * 1.7, s.y - fH2 * 0.45, s.x + sway2 + fTop2, s.y - fH2);
+            rctx.closePath();
+            rctx.fill();
+            rctx.lineCap = "round";
+            for (var tb = 0; tb < 7; tb++) {
+              var tf2 = tb / 6;
+              var tw2 = lerp(fBase2, fTop2, Math.pow(tf2, 1.35));
+              rctx.globalAlpha = 0.92 - tf2 * 0.42;
+              rctx.strokeStyle = tb % 2 ? "#99f6e4" : "#2dd4bf";
+              rctx.lineWidth = Math.max(1.6, (6.5 - tf2 * 3.2) * tScale);
+              rctx.shadowColor = "#2dd4bf";
+              rctx.shadowBlur = 10 * tScale;
+              rctx.beginPath();
+              rctx.ellipse(s.x + Math.sin(rTime * 11 + tb * 1.3) * (5 + tf2 * 13) * tScale,
+                s.y - tf2 * fH2, tw2, tw2 * 0.23, 0,
+                rTime * 10 + tb * 1.7, rTime * 10 + tb * 1.7 + 4.4);
+              rctx.stroke();
+            }
+            rctx.restore();
+            return;
+          }
           var fr = clamp(s.scale * 700 * (R_W / 2), 8, 62);
           var fy = s.y - fr * 1.2;
           b.sx = s.x; b.sy = fy;
@@ -5316,6 +5440,9 @@
                 grav: -40, shape: "spark" });
             }
           } else if (fx.kind === "tornado") {
+            // Funnel travels FORWARD from (x1,y1) to (x2,y2).
+            fx.x1 = lerp(fx.x1, fx.x2, Math.min(1, 0.045 + p * 0.05));
+            fx.y1 = lerp(fx.y1, fx.y2, Math.min(1, 0.045 + p * 0.05));
             // Funnel: translucent cone + spinning bands + dust base.
             // fx.y1 is the ground point; the funnel rises above it.
             var grow = Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.5);
@@ -5365,7 +5492,9 @@
             rctx.stroke();
             rctx.restore();
           } else if (fx.kind === "icewave") {
-            // Expanding frost ring with crystal spikes
+            // Frost wave travels FORWARD from (x1,y1) to (x2,y2)
+            fx.x1 = lerp(fx.x1, fx.x2, 0.06);
+            fx.y1 = lerp(fx.y1, fx.y2, 0.06);
             var ip2 = p;
             rctx.save();
             rctx.globalAlpha = (1 - ip2) * 0.95;
@@ -5489,6 +5618,92 @@
           rctx.fillStyle = "rgba(255,255,255,0.85)";
           rctx.fillText("LAP " + Math.min(rLap, curMap().laps) + "/" + curMap().laps +
             " · " + fmtRaceTime(rRaceTime), R_W - posW / 2 - 8, 50);
+          // Held-weapon chip directly UNDER the 6/10 chip; while the
+          // box roulette spins it shuffles icon+name, then settles.
+          var wSp = rRoulette ? SPELLS[rRoulette.shown] : SPELLS[rSpell];
+          var wText = rRoulette ? "🎲 " + wSp.icon + " " + wSp.name + " …" :
+            (rSpell === "none" ? "🪄 လက်နက် မရှိ" : wSp.icon + " " + wSp.name);
+          rctx.font = "900 17px Arial, sans-serif";
+          var wW = Math.max(posW, rctx.measureText(wText).width + 26);
+          var wX = R_W - wW - 8, wY = 66;
+          var wPulse = rRoulette ? 1 + Math.sin(rTime * 18) * 0.035 : 1;
+          rctx.save();
+          rctx.translate(wX + wW / 2, wY + 17);
+          rctx.scale(wPulse, wPulse);
+          rctx.translate(-(wX + wW / 2), -(wY + 17));
+          rctx.fillStyle = "rgba(10,6,24,0.78)";
+          rRound(wX, wY, wW, 34, 12);
+          rctx.fill();
+          rctx.strokeStyle = wSp.color;
+          rctx.lineWidth = rRoulette ? 3 : 2;
+          rctx.shadowColor = wSp.color;
+          rctx.shadowBlur = rRoulette ? 14 : 6;
+          rRound(wX, wY, wW, 34, 12);
+          rctx.stroke();
+          rctx.shadowBlur = 0;
+          rctx.fillStyle = "#ffffff";
+          rctx.textAlign = "center";
+          rctx.fillText(wText, wX + wW / 2, wY + 18);
+          rctx.restore();
+          // Minimap, TOP CENTER: track outline + live racer dots,
+          // player = big orange dot with white ring.
+          var mmW = 148, mmH = 102, mmX = (R_W - mmW) / 2, mmY = 8;
+          rctx.fillStyle = "rgba(10,6,24,0.66)";
+          rRound(mmX, mmY, mmW, mmH, 12);
+          rctx.fill();
+          rctx.strokeStyle = "rgba(255,255,255,0.22)";
+          rctx.lineWidth = 1;
+          rRound(mmX, mmY, mmW, mmH, 12);
+          rctx.stroke();
+          var mmPts = rMinimap || buildMinimap();
+          var pad = 13;
+          function mmPx(pt) {
+            return { x: mmX + pad + pt.x * (mmW - pad * 2),
+                     y: mmY + pad + pt.y * (mmH - pad * 2) };
+          }
+          rctx.lineJoin = "round";
+          rctx.strokeStyle = "rgba(255,255,255,0.85)";
+          rctx.lineWidth = 5;
+          rctx.beginPath();
+          mmPts.forEach(function (pt, i) {
+            var q = mmPx(pt);
+            if (i === 0) rctx.moveTo(q.x, q.y); else rctx.lineTo(q.x, q.y);
+          });
+          rctx.closePath();
+          rctx.stroke();
+          rctx.strokeStyle = "rgba(30,30,46,0.9)";
+          rctx.lineWidth = 2.4;
+          rctx.beginPath();
+          mmPts.forEach(function (pt, i) {
+            var q = mmPx(pt);
+            if (i === 0) rctx.moveTo(q.x, q.y); else rctx.lineTo(q.x, q.y);
+          });
+          rctx.closePath();
+          rctx.stroke();
+          // start/finish tick
+          var sPt = mmPx(mmPts[0]);
+          rctx.fillStyle = "#ffd60a";
+          rctx.fillRect(sPt.x - 1.5, sPt.y - 5, 3, 10);
+          // rival dots
+          rCars.forEach(function (car) {
+            if (car.dead) return;
+            var q = mmPx(minimapPoint(car.progress));
+            rctx.fillStyle = car.color || "#ffffff";
+            rctx.beginPath();
+            rctx.arc(q.x, q.y, 3, 0, Math.PI * 2);
+            rctx.fill();
+          });
+          // player dot (fox orange, pulsing white ring)
+          var pPt = mmPx(minimapPoint(rProgress));
+          rctx.strokeStyle = "#ffffff";
+          rctx.lineWidth = 2;
+          rctx.beginPath();
+          rctx.arc(pPt.x, pPt.y, 6 + Math.sin(rTime * 6) * 1.1, 0, Math.PI * 2);
+          rctx.stroke();
+          rctx.fillStyle = "#ff8a1e";
+          rctx.beginPath();
+          rctx.arc(pPt.x, pPt.y, 5, 0, Math.PI * 2);
+          rctx.fill();
           rctx.restore();
         }
 
