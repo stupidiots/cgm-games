@@ -840,7 +840,43 @@
         user-select: none;
       }
       .ctl-btn.held { filter: brightness(1.7); border-color: var(--accent); }
-      .steer-btn { width: 72px; height: 78px; border-radius: 20px; font-size: 32px; color: #38e1ff; }
+      /* Steering joystick (Jing 2026-12-31): drag left/right, analog */
+      .joy-base {
+        position: relative;
+        width: 132px; height: 132px;
+        border-radius: 50%;
+        border: 2px solid rgba(56, 225, 255, 0.55);
+        background: radial-gradient(circle at 50% 50%, rgba(56,225,255,0.10) 0 34%, rgba(22,16,46,0.92) 72%);
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        cursor: grab;
+        flex: none;
+      }
+      .joy-base::before, .joy-base::after {
+        content: ""; position: absolute; background: rgba(56,225,255,0.22);
+        left: 50%; top: 50%; transform: translate(-50%, -50%);
+      }
+      .joy-base::before { width: 78%; height: 2px; }
+      .joy-base::after { width: 2px; height: 78%; }
+      .joy-arrow {
+        position: absolute; top: 50%; transform: translateY(-50%);
+        color: rgba(56,225,255,0.75); font-size: 17px; font-weight: 900;
+        pointer-events: none;
+      }
+      .joy-arrow.l { left: 9px; }
+      .joy-arrow.r { right: 9px; }
+      .joy-knob {
+        position: absolute; left: 50%; top: 50%;
+        width: 58px; height: 58px; border-radius: 50%;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(circle at 35% 30%, #aef3ff, #38e1ff 45%, #0e7490 90%);
+        border: 2px solid rgba(255,255,255,0.75);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.55), 0 0 18px rgba(56,225,255,0.45);
+        pointer-events: none;
+      }
+      .joy-base.active { border-color: #38e1ff; cursor: grabbing; }
+      .joy-base.active .joy-knob { filter: brightness(1.15); }
       .cast-btn {
         width: 86px;
         height: 86px;
@@ -891,7 +927,8 @@
         .race-title { display: none; }
       }
       @media (max-height: 700px) and (orientation: portrait) {
-        .steer-btn { width: 64px; height: 68px; }
+        .joy-base { width: 112px; height: 112px; }
+        .joy-knob { width: 50px; height: 50px; }
         .cast-btn { width: 76px; height: 76px; }
         .race-logo { font-size: 20px; }
       }
@@ -912,7 +949,8 @@
         .race-hud { flex-wrap: wrap; }
         #raceScreen .stats { flex: 1 1 100%; }
         .spell-pill { flex: 1; width: auto; }
-        .steer-btn { width: 54px; height: 66px; font-size: 26px; }
+        .joy-base { width: 104px; height: 104px; }
+        .joy-knob { width: 46px; height: 46px; }
         .cast-btn { width: 74px; height: 74px; font-size: 16px; }
         .nitro-btn { width: 62px; }
       }
@@ -1132,7 +1170,7 @@
       <div class="board-area">
         <div class="board-wrap race-wrap">
           <canvas id="raceBoard" width="1080" height="1520" role="img"
-            aria-label="Racing game. You drive a red race car as a fox with a teal scarf, seen from behind. Ten cars race laps on a circuit map. Steer with the left and right buttons or by dragging, collect spell boxes and cast spells on rivals, grab nitro canisters, and finish in the top three to unlock the next map."></canvas>
+            aria-label="Racing game. You drive a red race car as a fox with a teal scarf, seen from behind. Ten cars race laps on a circuit map. Steer with the joystick or by dragging, collect spell boxes and cast spells on rivals, grab nitro canisters, and finish in the top three to unlock the next map."></canvas>
           <div class="race-banner" id="raceBanner" aria-live="polite"></div>
           <div class="race-overlay" id="raceOverlay">
             <div class="race-card">
@@ -1157,8 +1195,11 @@
 
       <div class="race-controls">
         <div class="steer-cluster">
-          <button type="button" class="ctl-btn steer-btn" id="raceLeftBtn" aria-label="ဘယ်ကွေ့ · Steer left">◀</button>
-          <button type="button" class="ctl-btn steer-btn" id="raceRightBtn" aria-label="ညာကွေ့ · Steer right">▶</button>
+          <div class="joy-base" id="raceJoy" role="slider" aria-label="ဘေးရွှေ့ joystick · Steering joystick — drag left or right" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+            <span class="joy-arrow l">◀</span>
+            <span class="joy-arrow r">▶</span>
+            <div class="joy-knob" id="raceJoyKnob"></div>
+          </div>
         </div>
         <div class="mid-cluster">
           <button type="button" class="ctl-btn nitro-btn" id="raceNitroBtn" aria-label="Nitro — တချက်နှိပ်ရင် ကုန်တဲ့ထိ သုံးမယ်">🔥 NITRO</button>
@@ -2482,7 +2523,7 @@
       var rEdgeTimer = 0;
       var engineOsc = null, engineGain = null, engineFilter = null;
       var rSkyOff = 0, rCityOff = 0, rFrameId = 0, rLastTs = 0, rHudTimer = 0;
-      var rInput = { left: false, right: false, drag: 0 };
+      var rInput = { left: false, right: false, drag: 0, joy: 0 };
       var rStars = [];
       for (var si = 0; si < 90; si++) {
         rStars.push({ x: Math.random() * R_W, y: Math.random() * R_HORIZON * 0.75, r: 0.6 + Math.random() * 1.4, tw: Math.random() * 6.28 });
@@ -3183,7 +3224,7 @@
         rCastCd = 0; rMuzzle = 0; rShake = 0; rInvuln = 0; rDamageFlash = 0;
         rFlashA = 0; rHitStop = 0; rTauntT = 0; rTauntCd = 0;
         rJumpT = -1; rJumpH = 0; rEdgeTimer = 0;
-        rInput = { left: false, right: false, drag: 0 };
+        rInput = { left: false, right: false, drag: 0, joy: rInput.joy || 0 };
         setupGrid();
         setupPickups();
         updateRaceHud();
@@ -3672,7 +3713,7 @@
         var playerSegment = findSegment(rPos + PLAYER_Z);
         var speedPercent = rSpeed / MAX_SPEED;
         var steer = rPlayerDead ? 0 :
-          clamp((rInput.right ? 1 : 0) - (rInput.left ? 1 : 0) + rInput.drag, -1, 1);
+          clamp((rInput.right ? 1 : 0) - (rInput.left ? 1 : 0) + rInput.drag + (rInput.joy || 0), -1, 1);
         if (rPlayerSpinT > 0) steer *= 0.2; // spinning: barely steerable
         else if (rPlayerFreezeT > 0) steer *= 0.45; // frozen: sluggish
         rTilt = lerp(rTilt, steer, Math.min(1, dt * 9));
@@ -3928,10 +3969,62 @@
         el.addEventListener("lostpointercapture", function () { end(null); });
         el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
       }
-      bindHold(document.getElementById("raceLeftBtn"),
-        function () { rInput.left = true; }, function () { rInput.left = false; });
-      bindHold(document.getElementById("raceRightBtn"),
-        function () { rInput.right = true; }, function () { rInput.right = false; });
+      /* Steering JOYSTICK (Jing 2026-12-31): drag left/right, analog
+         amount proportional to horizontal deflection, small dead zone,
+         knob follows finger (slight vertical visual only) and springs
+         back to center on release. Pointer events + pointerId tracking
+         so a second finger can tap NITRO/CAST while steering. */
+      (function bindJoystick() {
+        var base = document.getElementById("raceJoy");
+        var knob = document.getElementById("raceJoyKnob");
+        if (!base || !knob) return;
+        var joyPointerId = null;
+        function joySet(dxPx, dyPx) {
+          var rect = base.getBoundingClientRect();
+          var travel = Math.max(18, rect.width / 2 - knob.offsetWidth / 2 - 3);
+          var dx = clamp(dxPx, -travel, travel);
+          var dy = clamp(dyPx, -travel * 0.42, travel * 0.42);
+          knob.style.transform =
+            "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+          var v = dx / travel; // -1..1
+          var dead = 0.08;
+          rInput.joy = Math.abs(v) <= dead ? 0 :
+            clamp((Math.abs(v) - dead) / (1 - dead), 0, 1) * (v < 0 ? -1 : 1);
+          base.setAttribute("aria-valuenow", Math.round(rInput.joy * 100));
+        }
+        function joyFromEvent(e) {
+          var rect = base.getBoundingClientRect();
+          joySet(e.clientX - (rect.left + rect.width / 2),
+                 e.clientY - (rect.top + rect.height / 2));
+        }
+        function joyEnd(e) {
+          if (joyPointerId === null) return;
+          if (e && e.pointerId !== undefined && e.pointerId !== joyPointerId) return;
+          joyPointerId = null;
+          base.classList.remove("active");
+          knob.style.transform = "translate(-50%, -50%)";
+          rInput.joy = 0;
+          base.setAttribute("aria-valuenow", "0");
+        }
+        base.addEventListener("pointerdown", function (e) {
+          if (joyPointerId !== null) return; // one steering finger only
+          e.preventDefault();
+          ensureAudio();
+          joyPointerId = e.pointerId;
+          base.classList.add("active");
+          try { base.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+          joyFromEvent(e);
+        });
+        base.addEventListener("pointermove", function (e) {
+          if (e.pointerId !== joyPointerId) return;
+          e.preventDefault();
+          joyFromEvent(e);
+        });
+        base.addEventListener("pointerup", joyEnd);
+        base.addEventListener("pointercancel", joyEnd);
+        base.addEventListener("lostpointercapture", function () { joyEnd(null); });
+        base.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      })();
       bindHold(document.getElementById("raceCastBtn"),
         function () { if (rState === "playing") castSpell(); },
         function () {});
