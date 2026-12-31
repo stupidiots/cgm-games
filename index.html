@@ -963,6 +963,26 @@
         width: 100vw;
         height: 100dvh;
       }
+
+      /* ---------- 2048 ---------- */
+      .g2048-title { color: #ffb347; }
+      .g2048-controls { display:flex; gap:8px; padding:8px 12px 0; max-width:640px; margin:0 auto; width:100%; box-sizing:border-box; }
+      .g2048-btn { flex:1; min-height:44px; border:1px solid var(--btn-border); border-radius:12px; background:var(--btn); color:var(--btn-text); font:inherit; font-weight:800; cursor:pointer; touch-action:manipulation; }
+      .g2048-btn:active { filter:brightness(1.35); }
+      .g2048-btn:disabled { opacity:.4; }
+      .g2048-wrap { position:relative; width:min(640px, calc(100vw - 16px), calc(100dvh - 300px)); aspect-ratio:1/1; }
+      .g2048-board { position:absolute; inset:0; background:#1c1c2e; border-radius:16px; padding:2.5%; box-sizing:border-box; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:2.5%; touch-action:none; }
+      .g2048-cell { background:rgba(255,255,255,.07); border-radius:10px; }
+      .g2048-tile { position:absolute; display:flex; align-items:center; justify-content:center; border-radius:10px; font-weight:900; color:#fff; transition:transform .13s ease; will-change:transform; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+      .g2048-tile.pop { animation:g2048pop .18s ease; }
+      .g2048-tile.merged { animation:g2048merge .18s ease; }
+      @keyframes g2048pop { 0%{scale:.4} 100%{scale:1} }
+      @keyframes g2048merge { 0%{scale:1} 50%{scale:1.18} 100%{scale:1} }
+      .g2048-over { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:rgba(10,10,20,.72); border-radius:16px; text-align:center; padding:16px; box-sizing:border-box; }
+      .g2048-over[hidden] { display:none; }
+      .g2048-over h2 { margin:0; font-size:30px; color:#ffd60a; }
+      .g2048-over p { margin:0; color:#fff; }
+      .g2048-over .g2048-btn { flex:none; padding:0 26px; }
     </style>
   </head>
   <body>
@@ -1147,6 +1167,46 @@
           <button type="button" class="ctl-btn cast-btn is-empty" id="raceCastBtn" aria-label="Spell သုံးမယ် · Cast spell">🪄 သုံး<small>CAST</small></button>
         </div>
       </div>
+    </main>
+
+    <main id="g2048Screen" class="screen">
+      <header class="topbar">
+        <div class="brand-row">
+          <button id="g2048BackBtn" class="back-btn" type="button"
+            aria-label="ပင်မစာမျက်နှာသို့ ပြန်မယ် · Back to CGM Games home"
+            title="ပင်မစာမျက်နှာ · Home">←</button>
+          <p class="logo">CGM Games</p>
+          <p class="game-title g2048-title">2048</p>
+          <div class="icon-row">
+            <button id="g2048SoundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="အသံ ပိတ်မယ် · Sound off" title="အသံ ပိတ်မယ် · Sound off">♪</button>
+            <button id="g2048FsBtn" class="icon-btn fs-btn" type="button" aria-pressed="false"
+              aria-label="အပြည့်မြင် · Full screen" title="အပြည့်မြင် · Full screen"><span aria-hidden="true">⛶</span> <span class="fs-label">အပြည့်မြင်</span></button>
+          </div>
+        </div>
+        <div class="hud-row">
+          <div class="stats">
+            <div class="stat"><span class="label">အမှတ်</span><span class="value" id="g2048Score">0</span></div>
+            <div class="stat"><span class="label">အကောင်းဆုံး</span><span class="value" id="g2048Best">0</span></div>
+          </div>
+        </div>
+      </header>
+      <div class="g2048-controls">
+        <button id="g2048NewBtn" class="g2048-btn" type="button">↻ အသစ်စမယ်</button>
+        <button id="g2048UndoBtn" class="g2048-btn" type="button">↩ နောက်တစ်ကွက် ပြန်ယူ</button>
+      </div>
+      <div class="board-area">
+        <div class="g2048-wrap">
+          <div class="g2048-board" id="g2048Board" role="img"
+            aria-label="2048 game board. Swipe or use arrow keys to slide tiles; equal tiles merge and double. Reach 2048 to win."></div>
+          <div class="g2048-over" id="g2048Over" hidden>
+            <h2 id="g2048OverTitle">2048</h2>
+            <p id="g2048OverText"></p>
+            <button id="g2048KeepBtn" class="g2048-btn" type="button">▶ ဆက်ဆော့မယ်</button>
+            <button id="g2048AgainBtn" class="g2048-btn" type="button">↻ အသစ်စမယ်</button>
+          </div>
+        </div>
+      </div>
+      <p class="status" id="g2048Status" aria-live="polite">Swipe လုပ်ပါ · တူတဲ့ ဂဏန်းတွေ ပေါင်းပြီး 2048 ရောက်အောင်လုပ်</p>
     </main>
 
     <script>
@@ -5637,6 +5697,183 @@
         renderRace(ts);
       }
 
+
+      /* ================= 2048 ================= */
+      var g2048BoardEl = document.getElementById("g2048Board");
+      var g2048Grid = [], g2048Score = 0, g2048Best = 0, g2048History = [];
+      var g2048Won = false, g2048Over = false, g2048Keep = false, g2048NextId = 1;
+      var G2048_COLORS = {2:"#3b82f6",4:"#06b6d4",8:"#22c55e",16:"#84cc16",32:"#eab308",64:"#f97316",128:"#ef4444",256:"#ec4899",512:"#a855f7",1024:"#6366f1",2048:"#ffd60a"};
+      try { g2048Best = parseInt(window.localStorage.getItem("cgm-2048-best") || "0", 10) || 0; } catch (e) {}
+      function g2048SaveBest() { try { window.localStorage.setItem("cgm-2048-best", String(g2048Best)); } catch (e) {} }
+      function g2048Empty() { var e=[]; for (var r=0;r<4;r++) for (var c=0;c<4;c++) if (!g2048Grid[r][c]) e.push([r,c]); return e; }
+      function g2048Spawn() {
+        var e = g2048Empty(); if (!e.length) return null;
+        var cell = e[Math.floor(Math.random()*e.length)];
+        var tile = { id: g2048NextId++, v: Math.random() < 0.9 ? 2 : 4, r: cell[0], c: cell[1], fresh: true };
+        g2048Grid[cell[0]][cell[1]] = tile; return tile;
+      }
+      function g2048Snapshot() {
+        return JSON.stringify({ g: g2048Grid.map(function(row){ return row.map(function(t){ return t ? t.v : 0; }); }),
+          score: g2048Score, won: g2048Won, over: g2048Over, keep: g2048Keep });
+      }
+      function g2048Restore(snap) {
+        var d = JSON.parse(snap); g2048Grid = d.g.map(function(row, r){ return row.map(function(v, c){
+          return v ? { id: g2048NextId++, v: v, r: r, c: c } : null; }); });
+        g2048Score = d.score; g2048Won = d.won; g2048Over = d.over; g2048Keep = d.keep;
+      }
+      function g2048Render() {
+        document.getElementById("g2048Score").textContent = g2048Score;
+        document.getElementById("g2048Best").textContent = g2048Best;
+        document.getElementById("g2048UndoBtn").disabled = !g2048History.length;
+        var size = g2048BoardEl.clientWidth;
+        var pad = size * 0.025, gap = size * 0.025;
+        var cell = (size - pad*2 - gap*3) / 4;
+        var existing = {};
+        Array.prototype.forEach.call(g2048BoardEl.querySelectorAll(".g2048-tile"), function(el){ existing[el.dataset.id] = el; });
+        var seen = {};
+        for (var r=0;r<4;r++) for (var c=0;c<4;c++) {
+          var t = g2048Grid[r][c]; if (!t) continue;
+          seen[t.id] = true;
+          var el = existing[t.id];
+          if (!el) { el = document.createElement("div"); el.className = "g2048-tile"; el.dataset.id = t.id; g2048BoardEl.appendChild(el); }
+          el.textContent = t.v;
+          el.style.width = cell + "px"; el.style.height = cell + "px";
+          el.style.left = "0"; el.style.top = "0";
+          el.style.transform = "translate(" + (pad + c*(cell+gap)) + "px," + (pad + r*(cell+gap)) + "px)";
+          el.style.background = G2048_COLORS[t.v] || "#111827";
+          el.style.color = t.v === 2048 ? "#111827" : "#fff";
+          el.style.fontSize = Math.round(cell * (t.v < 100 ? 0.44 : t.v < 1000 ? 0.36 : 0.29)) + "px";
+          if (t.fresh) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); t.fresh = false; }
+          if (t.merged) { el.classList.remove("merged"); void el.offsetWidth; el.classList.add("merged"); t.merged = false; }
+        }
+        Object.keys(existing).forEach(function(id){ if (!seen[id]) existing[id].remove(); });
+      }
+      function g2048BuildCells() {
+        g2048BoardEl.innerHTML = "";
+        for (var i=0;i<16;i++) { var d=document.createElement("div"); d.className="g2048-cell"; g2048BoardEl.appendChild(d); }
+      }
+      function g2048New() {
+        g2048Grid = [[null,null,null,null],[null,null,null,null],[null,null,null,null],[null,null,null,null]];
+        g2048Score = 0; g2048History = []; g2048Won = false; g2048Over = false; g2048Keep = false;
+        document.getElementById("g2048Over").hidden = true;
+        document.getElementById("g2048Status").textContent = "Swipe လုပ်ပါ · တူတဲ့ ဂဏန်းတွေ ပေါင်းပြီး 2048 ရောက်အောင်လုပ်";
+        g2048BuildCells(); g2048Spawn(); g2048Spawn(); g2048Render();
+      }
+      function g2048CanMove() {
+        if (g2048Empty().length) return true;
+        for (var r=0;r<4;r++) for (var c=0;c<4;c++) {
+          var v = g2048Grid[r][c].v;
+          if (r<3 && g2048Grid[r+1][c].v === v) return true;
+          if (c<3 && g2048Grid[r][c+1].v === v) return true;
+        }
+        return false;
+      }
+      // Pure slide/merge on a 4x4 value grid toward dir; returns {grid, gained, moved}
+      function g2048SlideValues(vals, dir) {
+        var out = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], gained = 0, moved = false;
+        for (var i=0;i<4;i++) {
+          var line = [];
+          for (var j=0;j<4;j++) {
+            var v = (dir==="left"||dir==="right") ? vals[i][j] : vals[j][i];
+            if (v) line.push(v);
+          }
+          if (dir==="right"||dir==="down") line.reverse();
+          var merged = [];
+          for (var k=0;k<line.length;k++) {
+            if (k+1<line.length && line[k]===line[k+1]) { merged.push(line[k]*2); gained += line[k]*2; k++; }
+            else merged.push(line[k]);
+          }
+          while (merged.length<4) merged.push(0);
+          if (dir==="right"||dir==="down") merged.reverse();
+          for (var m=0;m<4;m++) {
+            if (dir==="left"||dir==="right") out[i][m] = merged[m]; else out[m][i] = merged[m];
+          }
+        }
+        for (var r=0;r<4;r++) for (var c=0;c<4;c++) if (out[r][c] !== vals[r][c]) moved = true;
+        return { grid: out, gained: gained, moved: moved };
+      }
+      function g2048Move(dir) {
+        if (g2048Over) return;
+        if (g2048Won && !g2048Keep) return;
+        var vals = g2048Grid.map(function(row){ return row.map(function(t){ return t ? t.v : 0; }); });
+        var res = g2048SlideValues(vals, dir);
+        if (!res.moved) { buzz(15); return; }
+        g2048History.push(g2048Snapshot());
+        if (g2048History.length > 50) g2048History.shift();
+        // Rebuild tiles preserving ids where value+position allow (simple: new ids, pop only on spawn/merge targets)
+        var oldVals = vals;
+        g2048Grid = res.grid.map(function(row, r){ return row.map(function(v, c){
+          if (!v) return null;
+          var t = { id: g2048NextId++, v: v, r: r, c: c };
+          if (oldVals[r][c] !== v && v > 2) t.merged = true;
+          return t;
+        }); });
+        g2048Score += res.gained;
+        if (g2048Score > g2048Best) { g2048Best = g2048Score; g2048SaveBest(); }
+        g2048Spawn();
+        ensureAudio();
+        if (res.gained) { sfx("combo"); buzz(25); } else { sfx("click"); buzz(10); }
+        var maxV = 0;
+        g2048Grid.forEach(function(row){ row.forEach(function(t){ if (t && t.v > maxV) maxV = t.v; }); });
+        g2048Render();
+        if (maxV >= 2048 && !g2048Won) {
+          g2048Won = true; sfx("level"); buzz([60,40,60]);
+          document.getElementById("g2048OverTitle").textContent = "🎉 2048 ရပြီ!";
+          document.getElementById("g2048OverText").textContent = "အမှတ် " + g2048Score + " — ဆက်ဆော့လို့ ရသေးတယ်";
+          document.getElementById("g2048KeepBtn").hidden = false;
+          document.getElementById("g2048Over").hidden = false;
+          return;
+        }
+        if (!g2048CanMove()) {
+          g2048Over = true; sfx("over"); buzz([80,40,80]);
+          document.getElementById("g2048OverTitle").textContent = "Game Over";
+          document.getElementById("g2048OverText").textContent = "အမှတ် " + g2048Score + " · အကောင်းဆုံး " + g2048Best;
+          document.getElementById("g2048KeepBtn").hidden = true;
+          document.getElementById("g2048Over").hidden = false;
+          document.getElementById("g2048Status").textContent = "ရွေ့စရာ မရှိတော့ဘူး — အသစ်စပါ";
+        }
+      }
+      document.getElementById("g2048BackBtn").addEventListener("click", function(){ ensureAudio(); sfx("click"); buzz(10); showScreen("home"); });
+      document.getElementById("g2048NewBtn").addEventListener("click", function(){ ensureAudio(); sfx("click"); buzz(10); g2048New(); });
+      document.getElementById("g2048AgainBtn").addEventListener("click", function(){ ensureAudio(); sfx("click"); buzz(10); g2048New(); });
+      document.getElementById("g2048KeepBtn").addEventListener("click", function(){
+        g2048Keep = true; document.getElementById("g2048Over").hidden = true; sfx("click"); buzz(10);
+      });
+      document.getElementById("g2048UndoBtn").addEventListener("click", function(){
+        if (!g2048History.length) return;
+        g2048Restore(g2048History.pop());
+        document.getElementById("g2048Over").hidden = true;
+        g2048BuildCells(); g2048Render(); sfx("click"); buzz(10);
+      });
+      document.getElementById("g2048SoundBtn").addEventListener("click", function(){
+        soundOn = !soundOn; updateSoundBtn(); savePrefs();
+        document.getElementById("g2048SoundBtn").setAttribute("aria-pressed", soundOn ? "true" : "false");
+        document.getElementById("g2048SoundBtn").style.opacity = soundOn ? "1" : "0.4";
+      });
+      var g2048Touch = null;
+      g2048BoardEl.addEventListener("pointerdown", function(e){ g2048Touch = { x: e.clientX, y: e.clientY }; });
+      g2048BoardEl.addEventListener("pointerup", function(e){
+        if (!g2048Touch) return;
+        var mx = e.clientX - g2048Touch.x, my = e.clientY - g2048Touch.y;
+        g2048Touch = null;
+        if (Math.max(Math.abs(mx), Math.abs(my)) < 24) return;
+        if (Math.abs(mx) > Math.abs(my)) g2048Move(mx > 0 ? "right" : "left");
+        else g2048Move(my > 0 ? "down" : "up");
+      });
+      g2048BoardEl.addEventListener("pointercancel", function(){ g2048Touch = null; });
+      g2048BoardEl.addEventListener("touchmove", function(e){ e.preventDefault(); }, { passive: false });
+      document.addEventListener("keydown", function(e){
+        if (currentScreen !== "g2048") return;
+        var dirs = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right",
+                     w:"up", s:"down", a:"left", d:"right", W:"up", S:"down", A:"left", D:"right" };
+        if (e.key === "Escape") { showScreen("home"); return; }
+        if (dirs[e.key]) { e.preventDefault(); g2048Move(dirs[e.key]); }
+        else if (e.key === "r" || e.key === "R") { g2048New(); }
+        else if (e.key === "u" || e.key === "U") { document.getElementById("g2048UndoBtn").click(); }
+      });
+      window.addEventListener("resize", function(){ if (currentScreen === "g2048") g2048Render(); });
+      g2048New();
+
       /* ---------------- CGM Games home: categories + game catalog ----------------
          To add a future game: add one entry to GAMES (with its category ids
          and card art) and wire its open() to that game's screen. Categories
@@ -5695,6 +5932,25 @@
             '<path d="M168 96 l4 10 10 1 -8 7 2 10 -8 -6 -8 6 2 -10 -8 -7 10 -1 Z" fill="#ffd60a"/>' +
             "</svg>",
           open: function () { showScreen("race"); }
+        },
+        {
+          id: "g2048",
+          title: "2048",
+          categories: ["puzzle", "classic"],
+          desc: "တူတဲ့ ဂဏန်းတွေ ပေါင်း — 2048 ရောက်အောင် လုပ်",
+          artBg: "radial-gradient(120% 130% at 50% 0%, #4a2c0a 0%, #1a0f02 72%)",
+          art:
+            '<svg viewBox="0 0 200 150" role="img" aria-label="2048">' +
+            '<rect x="38" y="14" width="56" height="56" rx="10" fill="#3b82f6"/>' +
+            '<rect x="106" y="14" width="56" height="56" rx="10" fill="#22c55e"/>' +
+            '<rect x="38" y="82" width="56" height="56" rx="10" fill="#f97316"/>' +
+            '<rect x="106" y="82" width="56" height="56" rx="10" fill="#ffd60a"/>' +
+            '<text x="66" y="52" text-anchor="middle" font-family="Arial Black, Arial" font-size="26" font-weight="900" fill="#ffffff">2</text>' +
+            '<text x="134" y="52" text-anchor="middle" font-family="Arial Black, Arial" font-size="26" font-weight="900" fill="#ffffff">4</text>' +
+            '<text x="66" y="120" text-anchor="middle" font-family="Arial Black, Arial" font-size="26" font-weight="900" fill="#ffffff">8</text>' +
+            '<text x="134" y="118" text-anchor="middle" font-family="Arial Black, Arial" font-size="17" font-weight="900" fill="#111827">2048</text>' +
+            "</svg>",
+          open: function () { showScreen("g2048"); }
         }
       ];
 
@@ -5750,6 +6006,7 @@
           card.setAttribute("aria-label", game.title + " ဆော့မယ်");
           var meta = game.categories.map(categoryLabel).join(" · ");
           if (game.id === "snake" && best > 0) meta = "အကောင်းဆုံး " + best;
+          if (game.id === "g2048" && g2048Best > 0) meta = "အကောင်းဆုံး " + g2048Best;
           if (game.id === "racing") meta = "Map " + raceUnlocked + "/" + MAPS.length + " ပွင့်ပြီး · ၁၀ စီး ပြိုင်";
           card.innerHTML =
             '<div class="card-art" style="background:' + game.artBg + '">' + game.art + "</div>" +
@@ -5783,6 +6040,7 @@
         document.getElementById("homeScreen").classList.toggle("active", name === "home");
         document.getElementById("gameScreen").classList.toggle("active", name === "game");
         document.getElementById("raceScreen").classList.toggle("active", name === "race");
+        document.getElementById("g2048Screen").classList.toggle("active", name === "g2048");
         if (name === "home") {
           if (started && !over && !paused) setPaused(true, true);
           if (rState === "playing" || rState === "countdown") raceSetPaused(true, true);
@@ -5791,6 +6049,8 @@
         } else if (name === "game") {
           lastTs = 0;
           if (over) reset();
+        } else if (name === "g2048") {
+          g2048Render();
         } else if (name === "race") {
           rLastTs = 0;
           if (rState === "ready") showMapSelect();
@@ -5848,7 +6108,7 @@
       }
       function updateFsButtons() {
         var on = isFullscreen();
-        ["homeFsBtn", "snakeFsBtn", "raceFsBtn"].forEach(function (id) {
+        ["homeFsBtn", "snakeFsBtn", "raceFsBtn", "g2048FsBtn"].forEach(function (id) {
           var btn = document.getElementById(id);
           if (btn) btn.setAttribute("aria-pressed", on ? "true" : "false");
         });
@@ -5856,6 +6116,7 @@
       function showFsMessage(msg) {
         if (currentScreen === "game") setStatus(msg, null, 3000);
         else if (currentScreen === "race") setRaceStatus(msg);
+      else if (currentScreen === "g2048") document.getElementById("g2048Status").textContent = msg;
         else document.getElementById("fsMsg").textContent = msg;
       }
       function toggleFullscreen() {
@@ -5891,7 +6152,7 @@
           showFsMessage("အပြည့်မြင် မရပါ — ဒီ browser က ခွင့်မပြုပါ");
         }
       }
-      ["homeFsBtn", "snakeFsBtn", "raceFsBtn"].forEach(function (id) {
+      ["homeFsBtn", "snakeFsBtn", "raceFsBtn", "g2048FsBtn"].forEach(function (id) {
         document.getElementById(id).addEventListener("click", toggleFullscreen);
       });
       document.addEventListener("fullscreenchange", updateFsButtons);
