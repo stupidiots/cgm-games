@@ -2542,6 +2542,62 @@
       #pinOvText { font-size: 14px; }
       #pinOvBtn { font-size: 17px; padding: 10px 28px; min-height: 48px; }
     }
+
+      /* ---------- Mobile fit + auto-fullscreen (Jing 2027-01-01) ----------
+         Game screens fit ONE mobile viewport even when fullscreen is
+         unavailable (Telegram webview): compact header/HUD, hints hidden
+         on short screens, playfield reserves cut, banner below controls
+         never squeezes the playfield. */
+      html, body { overflow-x: hidden; }
+      @media (max-width: 760px) and (orientation: portrait) {
+        .screen.active:not(#homeScreen) {
+          height: 100dvh; max-height: 100dvh; overflow: hidden;
+          gap: 4px !important;
+          padding-top: calc(4px + env(safe-area-inset-top, 0px)) !important;
+          padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important;
+          padding-left: 4px !important; padding-right: 4px !important;
+          box-sizing: border-box;
+        }
+        .screen.active:not(#homeScreen) .topbar { flex: none; width: 100%; }
+        .screen.active:not(#homeScreen) .brand-row {
+          min-height: 34px; padding-left: 40px; gap: 6px; justify-content: flex-start;
+        }
+        .screen.active:not(#homeScreen) .logo { font-size: 19px !important; white-space: nowrap; }
+        .screen.active:not(#homeScreen) .game-title { font-size: 10px; padding: 3px 7px; white-space: nowrap; }
+        .screen.active:not(#homeScreen) .icon-row { margin-left: auto; gap: 4px; }
+        .screen.active:not(#homeScreen) .icon-btn { width: 34px; min-height: 34px; }
+        .screen.active:not(#homeScreen) .fs-btn { width: auto; padding: 0 8px; font-size: 12px; }
+        .screen.active:not(#homeScreen) .back-btn { width: 34px; height: 34px; left: 0; }
+        /* HUD rows compact */
+        .screen.active:not(#homeScreen) .stats { border-radius: 10px; }
+        .screen.active:not(#homeScreen) .stat { padding: 1px 1px 2px; }
+        .screen.active:not(#homeScreen) .stat .value { font-size: 14px; }
+        /* banner: fixed small, below controls, never squeezes playfield */
+        .screen.active:not(#homeScreen) .cgm-ad-slot { flex: none; }
+        .screen.active:not(#homeScreen) .cgm-ad-slot.ad-loaded { margin-top: 4px; }
+        /* playfield reserves cut (header+HUD+controls+ad budget) */
+        .board-wrap { width: min(640px, calc(100vw - 8px), calc(100dvh - 252px)); }
+        .race-wrap { width: min(640px, calc(100vw - 8px), calc((100dvh - 268px) * 0.71)); }
+        .g2048-wrap { width: min(640px, calc(100vw - 8px), calc(100dvh - 248px)); }
+        #tnkBoardWrap { width: min(100%, 620px, calc(100dvh - 292px)); min-width: 0; }
+        #pinStage { width: min(100%, 430px, calc((100dvh - 238px) * 0.6154)); }
+        /* Racing: no left clipping / crowded HUD at narrow width */
+        #raceScreen .race-hud { flex-wrap: nowrap; width: 100%; }
+        #raceScreen .stats { flex: 1 1 auto; min-width: 0; }
+        #raceScreen .race-controls { width: 100%; }
+        /* Blocks: board area flexes, controls compact */
+        .blk-board-area { flex: 1 1 auto; min-height: 0; }
+      }
+      @media (max-width: 760px) and (orientation: portrait) and (max-height: 760px) {
+        /* short viewport (browser chrome visible): hints/status yield space */
+        .screen.active:not(#homeScreen) [class*="hint"],
+        .screen.active:not(#homeScreen) .race-status-row { display: none !important; }
+        .board-wrap { width: min(640px, calc(100vw - 8px), calc(100dvh - 218px)); }
+        .race-wrap { width: min(640px, calc(100vw - 8px), calc((100dvh - 232px) * 0.71)); }
+        .g2048-wrap { width: min(640px, calc(100vw - 8px), calc(100dvh - 214px)); }
+        #tnkBoardWrap { width: min(100%, 620px, calc(100dvh - 262px)); }
+        #pinStage { width: min(100%, 430px, calc((100dvh - 208px) * 0.6154)); }
+      }
     </style>
   </head>
   <body>
@@ -16508,6 +16564,7 @@
             ensureAudio();
             sfx("click");
             buzz(10);
+            enterGameFullscreen();
             game.open();
           });
           gridEl.appendChild(card);
@@ -16547,6 +16604,7 @@
         document.getElementById("minScreen").classList.toggle("active", name === "mines");
         document.getElementById("pinScreen").classList.toggle("active", name === "pinball");
         if (name === "home") {
+          exitGameFullscreen();
           if (window.__cgmBlocks) window.__cgmBlocks.leave();
           if (window.__cgmTanks) window.__cgmTanks.leave();
           if (window.__cgmMaze) window.__cgmMaze.leave();
@@ -16672,6 +16730,37 @@
       else if (currentScreen === "g2048") document.getElementById("g2048Status").textContent = msg;
       else if (currentScreen === "blocks") document.getElementById("blkHint").textContent = msg;
         else document.getElementById("fsMsg").textContent = msg;
+      }
+
+      /* Auto-fullscreen on game entry (Jing 2027-01-01): card tap is the
+         user gesture; fail silently where unavailable (Telegram webview)
+         and the compact layout still fits one viewport. Returning home
+         exits fullscreen so home browsing is normal. */
+      function enterGameFullscreen() {
+        try {
+          if (isFullscreen()) return;
+          if (inTelegram()) {
+            if (tg.expand) tg.expand();
+            if (tg.requestFullscreen) tg.requestFullscreen();
+            return;
+          }
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (!req) return;
+          var result = req.call(el);
+          if (result && result.catch) result.catch(function () { /* silent */ });
+        } catch (e) { /* silent: layout fallback */ }
+      }
+      function exitGameFullscreen() {
+        try {
+          if (!isFullscreen()) return;
+          if (inTelegram() && tg.exitFullscreen) tg.exitFullscreen();
+          else if (document.exitFullscreen) {
+            var r = document.exitFullscreen();
+            if (r && r.catch) r.catch(function () { /* silent */ });
+          }
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (e) { /* silent */ }
       }
       function toggleFullscreen() {
         ensureAudio();
