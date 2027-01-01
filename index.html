@@ -2598,6 +2598,38 @@
         #tnkBoardWrap { width: min(100%, 620px, calc(100dvh - 262px)); }
         #pinStage { width: min(100%, 430px, calc((100dvh - 208px) * 0.6154)); }
       }
+
+      /* ---- Overlay collapse fix (Jing phone 2027-01-01) ----
+         Root cause: 300px overlay ad slot appended as a flex-row
+         sibling squeezed the panel to a narrow strip. Panels now
+         never shrink; ad sits inside/below panel, column flow. */
+      .cgm-ad-overlay { flex: none; width: min(300px, 100%); max-width: 100%; }
+      .race-overlay { flex-direction: column; }
+      .race-card {
+        flex: 0 1 auto; width: min(92vw, 420px); max-width: 100%;
+        min-width: min(280px, 100%); max-height: 100%; overflow-y: auto;
+      }
+      .race-card p, .race-card h2 { overflow-wrap: normal; word-break: normal; }
+      .snake-over { flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; }
+      .snake-over .cgm-ad-overlay { pointer-events: auto; }
+      .blk-overlay, #brkScreen .brk-overlay, #frgOverlay,
+      .sok-overlay, #minOverlay { flex-direction: column; }
+      .blk-panel, #brkScreen .brk-panel, .frg-card, .sok-panel, .min-card {
+        flex: 0 1 auto; width: min(92vw, 420px); max-width: 100%;
+        max-height: 100%; overflow-y: auto;
+      }
+      @media (max-width: 760px) and (orientation: portrait) {
+        /* Racing stage reserves header+HUD+status+controls+ad so
+           joystick/NITRO/CAST are never clipped at 100dvh. */
+        .race-wrap { width: min(640px, calc(100vw - 8px), calc((100dvh - 348px) * 0.71)); }
+      }
+      @media (max-width: 760px) and (orientation: portrait) and (max-height: 760px) {
+        .race-wrap { width: min(640px, calc(100vw - 8px), calc((100dvh - 308px) * 0.71)); }
+        #raceScreen .joy-base { width: 100px; height: 100px; }
+        #raceScreen .joy-knob { width: 46px; height: 46px; }
+        #raceScreen .cast-btn { width: 72px; height: 72px; }
+        #raceScreen .race-controls { flex: none; }
+      }
     </style>
   </head>
   <body>
@@ -16920,7 +16952,7 @@
       }
       function initOverlayAds() {
         var targets = [
-          ["snakeOver", null], ["raceOverlay", null], ["g2048Over", null],
+          ["snakeOver", null], ["raceOverlay", ".race-card"], ["g2048Over", null],
           ["blkOverlay", ".blk-panel"], ["tnkOverlay", null],
           ["mazOverlay", null], ["brkOverlay", ".brk-panel"],
           ["shtOverlay", null]
