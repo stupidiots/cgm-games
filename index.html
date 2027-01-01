@@ -17018,5 +17018,63 @@
       requestAnimationFrame(frame);
       requestAnimationFrame(raceFrame);
     </script>
+    <script>
+      /* Anonymous user counter: daily unique ping + per-game play count.
+         Random install UUID only, no personal data. Fire-and-forget. */
+      (function () {
+        var ENDPOINTS = [
+          "https://stats.catpaw.uno",
+          "https://translator-stats.airdrop-scout.workers.dev"
+        ];
+        function post(path, body) {
+          var i = 0;
+          function attempt() {
+            if (i >= ENDPOINTS.length) return;
+            var ctrl = ("AbortController" in window) ? new AbortController() : null;
+            var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+            fetch(ENDPOINTS[i++] + path, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+              keepalive: true,
+              signal: ctrl ? ctrl.signal : undefined
+            }).then(function (r) {
+              if (timer) clearTimeout(timer);
+              if (!r.ok) attempt();
+            }).catch(function () {
+              if (timer) clearTimeout(timer);
+              attempt();
+            });
+          }
+          try { attempt(); } catch (e) {}
+        }
+        try {
+          var today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon" }).format(new Date());
+          if (localStorage.getItem("cgm-games-ping-date") !== today) {
+            var id = localStorage.getItem("cgm-games-install-id");
+            if (!id) {
+              id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+                "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+                  var r = Math.random() * 16 | 0;
+                  return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+                });
+              localStorage.setItem("cgm-games-install-id", id);
+            }
+            localStorage.setItem("cgm-games-ping-date", today);
+            post("/ping", { install_id: id, version_code: 1, app: "cgm-games", platform: "android" });
+          }
+        } catch (e) {}
+        document.addEventListener("click", function (e) {
+          try {
+            var card = e.target.closest ? e.target.closest(".game-card") : null;
+            if (!card) return;
+            var titleEl = card.querySelector(".card-title");
+            var game = titleEl ? titleEl.textContent.trim().toLowerCase()
+              .replace(/^cgm\s+/, "").replace(/[^a-z0-9]+/g, "-") : "";
+            if (game) post("/play", { app: "cgm-games", game: game });
+          } catch (err) {}
+        }, true);
+      })();
+    </script>
   </body>
 </html>
