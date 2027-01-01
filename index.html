@@ -1021,6 +1021,122 @@
       .g2048-over h2 { margin:0; font-size:30px; color:#ffd60a; }
       .g2048-over p { margin:0; color:#fff; }
       .g2048-over .g2048-btn { flex:none; padding:0 26px; }
+
+      /* ---------- CGM Blocks (falling-block puzzle) ---------- */
+      #blkScreen {
+        --panel: #12142e; --border: #2c2f5e; --text: #eef2ff;
+        --muted: #a5b4fc; --accent: #22d3ee; --btn: #1d2148;
+        --btn-border: #4f46e5; --btn-text: #e0e7ff;
+        height: 100dvh; display: flex; flex-direction: column;
+        align-items: center; gap: 6px;
+        padding: calc(6px + env(safe-area-inset-top, 0px)) 6px
+          max(6px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        background:
+          radial-gradient(560px 300px at 15% -5%, rgba(124,58,237,.28), transparent 60%),
+          radial-gradient(560px 320px at 90% 0%, rgba(6,182,212,.20), transparent 60%),
+          #070714;
+      }
+      #blkScreen .topbar { width: min(560px, 100%); }
+      #blkScreen .brand-row { justify-content: flex-start; gap: 8px; padding-left: 44px; min-height: 38px; }
+      #blkScreen .back-btn { width: 36px; height: 36px; font-size: 17px; }
+      .blk-logo { font-size: clamp(23px, 6.4vw, 32px); }
+      .blk-title { color: #67e8f9; border-color: #22d3ee; letter-spacing: .08em; white-space: nowrap; }
+      #blkScreen .icon-row { margin-left: auto; }
+      #blkScreen .icon-btn { width: 38px; min-height: 38px; }
+      .blk-hud { display: grid; grid-template-columns: 62px 1fr 62px; gap: 7px; align-items: stretch; margin-top: 6px; }
+      .blk-preview-box {
+        background: rgba(17,20,44,.78); border: 1px solid rgba(129,140,248,.4);
+        border-radius: 12px; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; padding: 3px 2px 1px; gap: 0;
+      }
+      .blk-preview-box .blk-lbl { font-size: 10.5px; font-weight: 700; color: #a5b4fc; line-height: 1.3; }
+      .blk-preview-box canvas { width: 56px; height: 40px; background: transparent; border: 0; border-radius: 0; }
+      .blk-preview-box.blk-dim canvas { opacity: .28; filter: grayscale(.7); }
+      #blkScreen .stats { border-radius: 12px; }
+      #blkScreen .stat { padding: 3px 1px 4px; }
+      #blkScreen .stat .label { font-size: 10px; }
+      #blkScreen .stat .value { font-size: 15px; color: #fde68a; }
+      .blk-board-area {
+        flex: 1 1 auto; min-height: 0; width: min(560px, 100%);
+        display: flex; align-items: center; justify-content: center; position: relative;
+      }
+      .blk-board-frame { position: relative; line-height: 0; }
+      #blkBoard {
+        display: block; width: auto; height: auto; border-radius: 12px;
+        border: 2px solid rgba(103,232,249,.55); background: #0a0c22;
+        box-shadow: 0 0 26px rgba(34,211,238,.28), 0 0 56px rgba(124,58,237,.22);
+        touch-action: none; cursor: pointer;
+      }
+      .blk-overlay {
+        position: absolute; inset: 0; z-index: 5; display: flex;
+        align-items: center; justify-content: center;
+        background: rgba(5,6,20,.68); border-radius: 12px; line-height: normal;
+      }
+      .blk-overlay[hidden] { display: none; }
+      .blk-panel {
+        text-align: center; padding: 18px 20px; max-width: 88%;
+        background: rgba(15,17,40,.94); border: 1px solid rgba(129,140,248,.55);
+        border-radius: 18px; box-shadow: 0 0 34px rgba(99,102,241,.4);
+      }
+      .blk-panel h2 {
+        margin: 0 0 4px; font-size: clamp(21px, 6vw, 26px); white-space: nowrap;
+        font-weight: 800; line-height: 1.3; color: #67e8f9;
+      }
+      .blk-panel p { margin: 4px 0 12px; font-size: 13.5px; color: #c7d2fe; line-height: 1.6; }
+      .blk-final { font-size: 30px; font-weight: 900; color: #fde68a; line-height: 1.2; }
+      .blk-newbest { color: #4ade80; font-weight: 800; font-size: 14px; margin: 2px 0 8px; }
+      .blk-big-btn {
+        appearance: none; border: 0; cursor: pointer; font: inherit;
+        font-size: 18px; font-weight: 800; color: #081018;
+        padding: 13px 36px; border-radius: 999px; min-height: 52px;
+        background: linear-gradient(90deg, #22d3ee, #34d399);
+        box-shadow: 0 6px 24px rgba(34,211,238,.45); touch-action: manipulation;
+      }
+      .blk-big-btn:active { transform: scale(.96); }
+      /* ALL Blocks touch controls sit BELOW the board */
+      .blk-controls { flex: none; width: min(560px, 100%); display: flex; flex-direction: column; gap: 7px; }
+      .blk-ctl-row { display: grid; gap: 7px; }
+      .blk-ctl-row.blk-main { grid-template-columns: repeat(4, 1fr); }
+      .blk-ctl-row.blk-sub { grid-template-columns: 1fr 1fr 1fr 12px 1.65fr; }
+      .blk-ctl {
+        appearance: none; cursor: pointer; font: inherit; color: #eef2ff;
+        background: linear-gradient(180deg, rgba(49,56,110,.96), rgba(24,27,58,.96));
+        border: 1px solid rgba(129,140,248,.55); border-radius: 15px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        padding: 5px 2px; box-shadow: 0 4px 0 rgba(10,10,30,.9), 0 8px 18px rgba(0,0,0,.4);
+        touch-action: none;
+      }
+      .blk-ctl-row.blk-main .blk-ctl { min-height: 58px; }
+      .blk-ctl-row.blk-sub .blk-ctl { min-height: 50px; }
+      .blk-ctl svg { width: 23px; height: 23px; flex: none; }
+      .blk-ctl .blk-t { font-size: 13px; font-weight: 700; line-height: 1.5; }
+      .blk-ctl.blk-pressed, .blk-ctl:active {
+        transform: translateY(3px); box-shadow: 0 1px 0 rgba(10,10,30,.9);
+        background: linear-gradient(180deg, rgba(79,70,229,.96), rgba(49,46,129,.96));
+      }
+      .blk-ctl.blk-rotate { border-color: rgba(167,139,250,.85); }
+      .blk-ctl.blk-rotate svg { color: #c4b5fd; }
+      .blk-ctl.blk-move svg { color: #67e8f9; }
+      .blk-ctl.blk-soft svg { color: #6ee7b7; }
+      .blk-ctl.blk-util svg { color: #fcd34d; width: 20px; height: 20px; }
+      .blk-ctl.blk-util .blk-t { font-size: 12px; }
+      .blk-ctl.blk-hard {
+        background: linear-gradient(180deg, #f59e0b, #ea580c); border-color: #fdba74;
+        color: #1c0d02; box-shadow: 0 4px 0 #7c2d12, 0 8px 22px rgba(234,88,12,.45);
+      }
+      .blk-ctl.blk-hard svg { color: #1c0d02; }
+      .blk-ctl.blk-hard .blk-t { font-size: 14px; font-weight: 800; }
+      .blk-hint { flex: none; width: min(560px, 100%); text-align: center; font-size: 11.5px; color: #8b93c4; line-height: 1.4; margin: 0; }
+      .blk-hint .blk-kb { display: none; }
+      @media (min-width: 760px) {
+        .blk-hint .blk-kb { display: inline; }
+        .blk-hint .blk-touch { display: none; }
+      }
+      @media (max-height: 620px) {
+        .blk-ctl-row.blk-main .blk-ctl { min-height: 50px; }
+        .blk-ctl-row.blk-sub .blk-ctl { min-height: 44px; }
+        .blk-hint { display: none; }
+      }
     </style>
   </head>
   <body>
@@ -1249,6 +1365,98 @@
       </div>
       <p class="status" id="g2048Status" aria-live="polite">Swipe လုပ်ပါ · တူတဲ့ ဂဏန်းတွေ ပေါင်းပြီး 2048 ရောက်အောင်လုပ်</p>
     </main>
+
+    <main id="blkScreen" class="screen">
+      <header class="topbar">
+        <div class="brand-row">
+          <button id="blkBackBtn" class="back-btn" type="button"
+            aria-label="ပင်မစာမျက်နှာသို့ ပြန်မယ် · Back to CGM Games home"
+            title="ပင်မစာမျက်နှာ · Home">←</button>
+          <p class="logo blk-logo">CGM Games</p>
+          <p class="game-title blk-title">CGM Blocks</p>
+          <div class="icon-row">
+            <button id="blkSoundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="အသံ ပိတ်မယ် · Sound off" title="အသံ ပိတ်မယ် · Sound off">♪</button>
+            <button id="blkFsBtn" class="icon-btn fs-btn" type="button" aria-pressed="false"
+              aria-label="အပြည့်မြင် · Full screen" title="အပြည့်မြင် · Full screen"><span aria-hidden="true">⛶</span> <span class="fs-label">အပြည့်မြင်</span></button>
+          </div>
+        </div>
+        <div class="blk-hud" aria-label="အမှတ်အခြေအနေ">
+          <div class="blk-preview-box" id="blkHoldBox">
+            <div class="blk-lbl">သိမ်းထား</div>
+            <canvas id="blkHoldCanvas" width="56" height="40"></canvas>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="label">အမှတ်</span><span class="value" id="blkScore">0</span></div>
+            <div class="stat"><span class="label">အကောင်းဆုံး</span><span class="value" id="blkBest">0</span></div>
+            <div class="stat"><span class="label">အဆင့်</span><span class="value" id="blkLevel">1</span></div>
+            <div class="stat"><span class="label">လိုင်း</span><span class="value" id="blkLines">0</span></div>
+          </div>
+          <div class="blk-preview-box">
+            <div class="blk-lbl">နောက်</div>
+            <canvas id="blkNextCanvas" width="56" height="40"></canvas>
+          </div>
+        </div>
+      </header>
+      <div class="blk-board-area" id="blkBoardWrap">
+        <div class="blk-board-frame" id="blkBoardFrame">
+          <canvas id="blkBoard" role="img"
+            aria-label="CGM Blocks ကစားကွက်။ အတုံးတွေ ကျလာမယ်၊ လိုင်းပြည့်အောင် စီပါ။ ပွတ်ဆွဲရင် ရွှေ့မယ်၊ တို့ထိရင် လှည့်မယ်။"></canvas>
+          <div class="blk-overlay" id="blkOverlay">
+            <div class="blk-panel">
+              <h2 id="blkOvTitle">CGM Blocks</h2>
+              <p id="blkOvText">အတုံးတွေ ကျလာမယ် — လိုင်းပြည့်အောင် စီပါ။<br/>ကစားကွက်ကို ပွတ်ဆွဲရင် ရွှေ့မယ်၊ တို့ထိရင် လှည့်မယ်။</p>
+              <div class="blk-final" id="blkOvFinal" hidden></div>
+              <div class="blk-newbest" id="blkOvBest" hidden>အကောင်းဆုံး အမှတ်အသစ်!</div>
+              <button class="blk-big-btn" id="blkOvBtn" type="button">စမယ်</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="blk-controls">
+        <div class="blk-ctl-row blk-main">
+          <button class="blk-ctl blk-move" id="blkBtnLeft" type="button" aria-label="ဘယ်ဘက်ရွှေ့">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+            <span class="blk-t">ဘယ်</span>
+          </button>
+          <button class="blk-ctl blk-move" id="blkBtnRight" type="button" aria-label="ညာဘက်ရွှေ့">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+            <span class="blk-t">ညာ</span>
+          </button>
+          <button class="blk-ctl blk-rotate" id="blkBtnRotate" type="button" aria-label="လှည့်">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>
+            <span class="blk-t">လှည့်</span>
+          </button>
+          <button class="blk-ctl blk-soft" id="blkBtnDown" type="button" aria-label="အောက်ဆင်း">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>
+            <span class="blk-t">ဆင်း</span>
+          </button>
+        </div>
+        <div class="blk-ctl-row blk-sub">
+          <button class="blk-ctl blk-util" id="blkBtnHold" type="button" aria-label="အတုံးသိမ်း">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4"/><path d="M3 8h13"/><path d="M17 12l4 4-4 4"/><path d="M21 16H8"/></svg>
+            <span class="blk-t">သိမ်း</span>
+          </button>
+          <button class="blk-ctl blk-util" id="blkBtnPause" type="button" aria-label="ခဏရပ်">
+            <svg viewBox="0 0 24 24" fill="currentColor" id="blkPauseIcon"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+            <span class="blk-t" id="blkPauseLbl">ခဏရပ်</span>
+          </button>
+          <button class="blk-ctl blk-util" id="blkBtnRestart" type="button" aria-label="အသစ်ပြန်စ">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>
+            <span class="blk-t">အသစ်စ</span>
+          </button>
+          <div aria-hidden="true"></div>
+          <button class="blk-ctl blk-hard" id="blkBtnHard" type="button" aria-label="အမြန်ချ">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6 10l6 6 6-6"/><path d="M5 21h14"/></svg>
+            <span class="blk-t">အမြန်ချ</span>
+          </button>
+        </div>
+      </div>
+      <p class="blk-hint" id="blkHint">
+        <span class="blk-touch">ပွတ်ဆွဲ = ရွှေ့ / ဆင်း &nbsp;•&nbsp; တို့ထိ = လှည့်</span>
+        <span class="blk-kb">← → ရွှေ့ &nbsp;•&nbsp; ↑ လှည့် &nbsp;•&nbsp; ↓ ဆင်း &nbsp;•&nbsp; Space အမြန်ချ &nbsp;•&nbsp; C သိမ်း &nbsp;•&nbsp; P ခဏရပ်</span>
+      </p>
+    </main>
+
 
     <script>
       "use strict";
@@ -1604,7 +1812,7 @@
       }
       function updateSoundBtn() {
         var label = soundOn ? "အသံ ပိတ်မယ် · Sound off" : "အသံ ဖွင့်မယ် · Sound on";
-        [soundBtn, document.getElementById("raceSoundBtn")].forEach(function (btn) {
+        [soundBtn, document.getElementById("raceSoundBtn"), document.getElementById("blkSoundBtn")].forEach(function (btn) {
           if (!btn) return;
           btn.textContent = "♪";
           btn.setAttribute("aria-pressed", soundOn ? "true" : "false");
@@ -1612,6 +1820,7 @@
           btn.title = label;
           btn.style.opacity = soundOn ? "" : "0.4";
         });
+        if (window.__cgmBlocks) window.__cgmBlocks.setMuted(!soundOn);
       }
 
       // No reversing into the body (checked against the last queued turn,
@@ -6182,6 +6391,737 @@
       window.addEventListener("resize", function(){ if (currentScreen === "g2048") g2048Render(); });
       g2048New();
 
+      /* ================= CGM Blocks ================= */
+      (function () {
+        'use strict';
+
+        var BLK_COLS = 10, BLK_ROWS = 20;
+        var BLK_TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+        var BLK_SHAPES = {
+          I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+          O: [[1,1],[1,1]],
+          T: [[0,1,0],[1,1,1],[0,0,0]],
+          S: [[0,1,1],[1,1,0],[0,0,0]],
+          Z: [[1,1,0],[0,1,1],[0,0,0]],
+          J: [[1,0,0],[1,1,1],[0,0,0]],
+          L: [[0,0,1],[1,1,1],[0,0,0]]
+        };
+        var BLK_COLORS = {
+          I: ['#22d3ee', '#0e7490'], O: ['#facc15', '#a16207'], T: ['#c084fc', '#7e22ce'],
+          S: ['#4ade80', '#15803d'], Z: ['#fb7185', '#be123c'], J: ['#60a5fa', '#1d4ed8'],
+          L: ['#fb923c', '#c2410c']
+        };
+        var BLK_LINE_SCORE = [0, 100, 300, 500, 800];
+        var BLK_KICKS = [[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[-2,-1],[2,-1]];
+        var BLK_LOCK_DELAY = 500, BLK_MAX_LOCK_RESETS = 15;
+
+        var boardCanvas = document.getElementById('blkBoard');
+        var ctx = boardCanvas.getContext('2d');
+        var boardWrap = document.getElementById('blkBoardWrap');
+        var overlay = document.getElementById('blkOverlay');
+        var ovTitle = document.getElementById('blkOvTitle');
+        var ovText = document.getElementById('blkOvText');
+        var ovFinal = document.getElementById('blkOvFinal');
+        var ovBest = document.getElementById('blkOvBest');
+        var ovBtn = document.getElementById('blkOvBtn');
+        var scoreEl = document.getElementById('blkScore');
+        var bestEl = document.getElementById('blkBest');
+        var levelEl = document.getElementById('blkLevel');
+        var linesEl = document.getElementById('blkLines');
+        var holdBox = document.getElementById('blkHoldBox');
+
+        /* ---------------- state ---------------- */
+        var grid, current, queue, bag, holdType, canHold;
+        var score, lines, level, best = 0, newBest = false;
+        var state = 'ready'; // ready | playing | paused | clearing | over
+        var dropAcc = 0, lockTimer = 0, lockResets = 0, softDrop = false;
+        var clearRows = [], clearTimer = 0;
+        var particles = [], floaters = [];
+        var muted = (typeof soundOn !== 'undefined') ? !soundOn : false;
+        var cell = 24, boardW = 240, boardH = 480;
+
+        try { best = parseInt(localStorage.getItem('cgm-blocks-best') || localStorage.getItem('cgm-blocks-high') || '0', 10) || 0; } catch (e) { best = 0; }
+
+        function blkEmptyGrid() {
+          var g = [];
+          for (var r = 0; r < BLK_ROWS; r++) g.push(new Array(BLK_COLS).fill(null));
+          return g;
+        }
+        grid = blkEmptyGrid(); queue = []; bag = []; holdType = null; canHold = true;
+        score = 0; lines = 0; level = 1;
+
+        /* ---------------- blkAudio ---------------- */
+        var AC = null;
+        function blkAudio() {
+          if (!AC) {
+            try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; }
+          }
+          if (AC && AC.state === 'suspended') AC.resume();
+          return AC;
+        }
+        function blkTone(freq, dur, type, vol, delay, slideTo) {
+          if (muted) return;
+          var ac = blkAudio(); if (!ac) return;
+          var t0 = ac.currentTime + (delay || 0);
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = type || 'square';
+          o.frequency.setValueAtTime(freq, t0);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+          g.gain.setValueAtTime(vol || 0.05, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          o.connect(g); g.connect(ac.destination);
+          o.start(t0); o.stop(t0 + dur + 0.02);
+        }
+        var blkSfx = {
+          blkMove:   function () { blkTone(220, 0.04, 'square', 0.018); },
+          blkRotate: function () { blkTone(340, 0.06, 'square', 0.03, 0, 480); },
+          soft:   function () { blkTone(160, 0.03, 'square', 0.012); },
+          lock:   function () { blkTone(140, 0.09, 'triangle', 0.09, 0, 80); },
+          hard:   function () { blkTone(90, 0.14, 'triangle', 0.14, 0, 45); blkTone(600, 0.05, 'square', 0.03); },
+          blkHold:   function () { blkTone(520, 0.07, 'sine', 0.06); blkTone(780, 0.09, 'sine', 0.05, 0.06); },
+          clear:  function (n) {
+            var base = [523, 659, 784, 1047];
+            for (var i = 0; i < 2 + n; i++) blkTone(base[i % 4] * (i >= 4 ? 2 : 1), 0.12, 'square', 0.045, i * 0.055);
+          },
+          level:  function () { [440, 554, 659, 880].forEach(function (f, i) { blkTone(f, 0.14, 'triangle', 0.07, i * 0.08); }); },
+          over:   function () { [392, 330, 262, 196].forEach(function (f, i) { blkTone(f, 0.24, 'triangle', 0.08, i * 0.17); }); }
+        };
+        function blkBuzz(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
+
+        /* ---------------- core logic ---------------- */
+        function blkRefillBag() {
+          bag = BLK_TYPES.slice();
+          for (var i = bag.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+          }
+        }
+        function blkNextFromBag() {
+          if (!bag.length) blkRefillBag();
+          return bag.pop();
+        }
+        function blkFillQueue() { while (queue.length < 5) queue.push(blkNextFromBag()); }
+
+        function blkCellsOf(piece) {
+          var m = BLK_SHAPES[piece.type], out = [];
+          for (var r = 0; r < m.length; r++)
+            for (var c = 0; c < m[r].length; c++)
+              if (m[r][c]) out.push([piece.x + c, piece.y + r]);
+          return out;
+        }
+        function blkCollides(piece) {
+          var cells = blkCellsOf(piece);
+          for (var i = 0; i < cells.length; i++) {
+            var x = cells[i][0], y = cells[i][1];
+            if (x < 0 || x >= BLK_COLS || y >= BLK_ROWS) return true;
+            if (y >= 0 && grid[y][x]) return true;
+          }
+          return false;
+        }
+        function blkRotatedMatrix(m, dir) {
+          var n = m.length, out = [];
+          for (var r = 0; r < n; r++) {
+            out.push(new Array(n).fill(0));
+            for (var c = 0; c < n; c++)
+              out[r][c] = dir > 0 ? m[n - 1 - c][r] : m[c][n - 1 - r];
+          }
+          return out;
+        }
+        // piece shape is stored by swapping BLK_SHAPES entry reference via piece.matrix
+        function blkPieceCells(p) {
+          var m = p.matrix, out = [];
+          for (var r = 0; r < m.length; r++)
+            for (var c = 0; c < m[r].length; c++)
+              if (m[r][c]) out.push([p.x + c, p.y + r]);
+          return out;
+        }
+        function blkPieceCollides(p) {
+          var cells = blkPieceCells(p);
+          for (var i = 0; i < cells.length; i++) {
+            var x = cells[i][0], y = cells[i][1];
+            if (x < 0 || x >= BLK_COLS || y >= BLK_ROWS) return true;
+            if (y >= 0 && grid[y][x]) return true;
+          }
+          return false;
+        }
+        function blkSpawn(type) {
+          var m = BLK_SHAPES[type];
+          current = {
+            type: type,
+            matrix: m.map(function (row) { return row.slice(); }),
+            x: Math.floor((BLK_COLS - m.length) / 2),
+            y: type === 'I' ? -1 : (type === 'O' ? 0 : -1)
+          };
+          // nudge up if the blkSpawn rows are blocked but a higher spot is free
+          if (blkPieceCollides(current)) {
+            current.y -= 1;
+            if (blkPieceCollides(current)) { blkGameOver(); return false; }
+          }
+          dropAcc = 0; lockTimer = 0; lockResets = 0;
+          return true;
+        }
+        function blkSpawnNext() {
+          blkFillQueue();
+          var t = queue.shift(); blkFillQueue();
+          canHold = true;
+          blkUpdatePreviews();
+          return blkSpawn(t);
+        }
+        function blkGrounded() {
+          if (!current) return false;
+          current.y += 1;
+          var hit = blkPieceCollides(current);
+          current.y -= 1;
+          return hit;
+        }
+        function blkResetLockIfGrounded() {
+          if (blkGrounded() && lockResets < BLK_MAX_LOCK_RESETS) { lockTimer = 0; lockResets++; }
+        }
+        function blkMove(dx) {
+          if (state !== 'playing' || !current) return false;
+          current.x += dx;
+          if (blkPieceCollides(current)) { current.x -= dx; return false; }
+          blkSfx.blkMove(); blkResetLockIfGrounded();
+          return true;
+        }
+        function blkRotate(dir) {
+          if (state !== 'playing' || !current) return false;
+          if (current.type === 'O') { blkSfx.blkRotate(); return true; }
+          var old = current.matrix, ox = current.x, oy = current.y;
+          var nm = blkRotatedMatrix(old, dir || 1);
+          for (var i = 0; i < BLK_KICKS.length; i++) {
+            current.matrix = nm;
+            current.x = ox + BLK_KICKS[i][0];
+            current.y = oy + BLK_KICKS[i][1];
+            if (!blkPieceCollides(current)) { blkSfx.blkRotate(); blkResetLockIfGrounded(); return true; }
+          }
+          current.matrix = old; current.x = ox; current.y = oy;
+          return false;
+        }
+        function blkStepDown(bySoft) {
+          if (!current) return false;
+          current.y += 1;
+          if (blkPieceCollides(current)) { current.y -= 1; return false; }
+          if (bySoft) { blkAddScore(1); }
+          return true;
+        }
+        function blkGhostY() {
+          var gy = current.y;
+          current.y += 1;
+          while (!blkPieceCollides(current)) current.y += 1;
+          var result = current.y - 1;
+          current.y = gy;
+          return result;
+        }
+        function blkHardDrop() {
+          if (state !== 'playing' || !current) return;
+          var dist = blkGhostY() - current.y;
+          current.y += dist;
+          blkAddScore(dist * 2);
+          blkSfx.hard(); blkBuzz(25);
+          blkLockPiece();
+        }
+        function blkHold() {
+          if (state !== 'playing' || !current || !canHold) return;
+          blkSfx.blkHold();
+          var cur = current.type;
+          if (holdType === null) {
+            holdType = cur;
+            blkFillQueue();
+            var t = queue.shift(); blkFillQueue();
+            canHold = false;
+            blkUpdatePreviews();
+            blkSpawn(t);
+          } else {
+            var swap = holdType;
+            holdType = cur;
+            canHold = false;
+            blkUpdatePreviews();
+            blkSpawn(swap);
+          }
+        }
+        function blkLockPiece() {
+          var cells = blkPieceCells(current);
+          var aboveTop = false;
+          cells.forEach(function (c) {
+            if (c[1] < 0) aboveTop = true;
+            else grid[c[1]][c[0]] = current.type;
+          });
+          current = null;
+          if (aboveTop) { blkGameOver(); return; }
+          var full = [];
+          for (var r = 0; r < BLK_ROWS; r++)
+            if (grid[r].every(function (v) { return v; })) full.push(r);
+          if (full.length) {
+            clearRows = full;
+            clearTimer = 0;
+            state = 'clearing';
+            blkSpawnParticles(full);
+          } else {
+            blkSfx.lock();
+            blkSpawnNext();
+          }
+        }
+        function blkFinishClear() {
+          var n = clearRows.length;
+          clearRows.slice().sort(function (a, b) { return a - b; }).forEach(function (r) {
+            grid.splice(r, 1);
+            grid.unshift(new Array(BLK_COLS).fill(null));
+          });
+          var gained = BLK_LINE_SCORE[n] * level;
+          blkAddScore(gained);
+          lines += n;
+          var newLevel = Math.floor(lines / 10) + 1;
+          floaters.push({
+            text: n === 4 ? 'TETRIS! +' + gained : '+' + gained,
+            x: boardW / 2, y: (clearRows[0] + 0.5) * cell,
+            life: 1, big: n === 4
+          });
+          blkSfx.clear(n);
+          blkBuzz(n === 4 ? [45, 40, 70] : 35);
+          if (newLevel > level) {
+            level = newLevel;
+            blkSfx.level();
+            floaters.push({ text: 'အဆင့် ' + level + '!', x: boardW / 2, y: boardH * 0.32, life: 1, big: true });
+          }
+          clearRows = [];
+          state = 'playing';
+          blkUpdateHud();
+          blkSpawnNext();
+        }
+        function blkDropInterval() {
+          return Math.max(55, Math.round(800 * Math.pow(0.82, level - 1)));
+        }
+        function blkAddScore(n) {
+          score += n;
+          if (score > best) {
+            best = score; newBest = true;
+            try { localStorage.setItem('cgm-blocks-best', String(best)); } catch (e) {}
+          }
+          blkUpdateHud();
+        }
+        function blkGameOver() {
+          state = 'over';
+          current = null;
+          blkSfx.over(); blkBuzz([60, 50, 120]);
+          ovTitle.textContent = 'ဂိမ်းပြီးပြီ';
+          ovText.innerHTML = 'အမှတ်';
+          ovFinal.hidden = false;
+          ovFinal.textContent = score.toLocaleString('en-US');
+          ovBest.hidden = !newBest;
+          ovBtn.textContent = 'ပြန်စမယ်';
+          overlay.hidden = false;
+          blkUpdateHud();
+        }
+        function blkStartGame() {
+          grid = blkEmptyGrid();
+          queue = []; bag = []; holdType = null; canHold = true;
+          score = 0; lines = 0; level = 1; newBest = false;
+          particles = []; floaters = []; clearRows = [];
+          softDrop = false;
+          blkFillQueue();
+          overlay.hidden = true;
+          state = 'playing';
+          blkSetPauseUI(false);
+          blkUpdateHud();
+          blkSpawnNext();
+          blkAudio();
+        }
+        function blkTogglePause(force) {
+          if (state === 'playing' || state === 'clearing') {
+            state = 'paused';
+            ovTitle.textContent = 'ရပ်ထားတယ်';
+            ovText.innerHTML = 'အသက်ရှူပြီး ပြန်ဆက်ဆော့ပါ။';
+            ovFinal.hidden = true; ovBest.hidden = true;
+            ovBtn.textContent = 'ဆက်ဆော့မယ်';
+            overlay.hidden = false;
+            blkSetPauseUI(true);
+          } else if (state === 'paused') {
+            state = clearRows.length ? 'clearing' : 'playing';
+            overlay.hidden = true;
+            blkSetPauseUI(false);
+          }
+        }
+        function blkSetPauseUI(paused) {
+          document.getElementById('blkPauseLbl').textContent = paused ? 'ဆက်ဆော့' : 'ခဏရပ်';
+          document.getElementById('blkPauseIcon').innerHTML = paused
+            ? '<path d="M8 5v14l11-7z"/>'
+            : '<rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/>';
+        }
+
+        /* ---------------- HUD / previews ---------------- */
+        function blkUpdateHud() {
+          scoreEl.textContent = score.toLocaleString('en-US');
+          bestEl.textContent = best.toLocaleString('en-US');
+          levelEl.textContent = level;
+          linesEl.textContent = lines;
+        }
+        function blkDrawPreview(canvas, type) {
+          var c = canvas.getContext('2d');
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var w = 56, h = 40;
+          if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
+          c.setTransform(dpr, 0, 0, dpr, 0, 0);
+          c.clearRect(0, 0, w, h);
+          if (!type) return;
+          var m = BLK_SHAPES[type];
+          // trim empty rows/cols for centering
+          var rows = [], cols = [];
+          m.forEach(function (row, r) { row.forEach(function (v, cc) { if (v) { rows.push(r); cols.push(cc); } }); });
+          var minR = Math.min.apply(null, rows), maxR = Math.max.apply(null, rows);
+          var minC = Math.min.apply(null, cols), maxC = Math.max.apply(null, cols);
+          var pw = maxC - minC + 1, ph = maxR - minR + 1;
+          var s = Math.min(15, Math.floor(Math.min((w - 8) / pw, (h - 6) / ph)));
+          var ox = (w - pw * s) / 2, oy = (h - ph * s) / 2;
+          rows.forEach(function (r, i) {
+            blkDrawBlock(c, ox + (cols[i] - minC) * s, oy + (r - minR) * s, s, type, 1);
+          });
+        }
+        function blkUpdatePreviews() {
+          blkFillQueue();
+          blkDrawPreview(document.getElementById('blkNextCanvas'), queue[0]);
+          blkDrawPreview(document.getElementById('blkHoldCanvas'), holdType);
+          holdBox.classList.toggle('blk-dim', !canHold && !!holdType);
+        }
+
+        /* ---------------- rendering ---------------- */
+        function blkRoundRect(c, x, y, w, h, r) {
+          c.beginPath();
+          c.moveTo(x + r, y);
+          c.arcTo(x + w, y, x + w, y + h, r);
+          c.arcTo(x + w, y + h, x, y + h, r);
+          c.arcTo(x, y + h, x, y, r);
+          c.arcTo(x, y, x + w, y, r);
+          c.closePath();
+        }
+        function blkDrawBlock(c, x, y, s, type, alpha) {
+          var col = BLK_COLORS[type];
+          var pad = Math.max(1, s * 0.06);
+          c.save();
+          c.globalAlpha = alpha == null ? 1 : alpha;
+          var g = c.createLinearGradient(x, y, x, y + s);
+          g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
+          c.fillStyle = g;
+          blkRoundRect(c, x + pad, y + pad, s - pad * 2, s - pad * 2, Math.max(2, s * 0.18));
+          c.fill();
+          c.fillStyle = 'rgba(255,255,255,.35)';
+          blkRoundRect(c, x + pad + 1.5, y + pad + 1.5, s - pad * 2 - 3, (s - pad * 2) * 0.36, Math.max(2, s * 0.14));
+          c.fill();
+          c.strokeStyle = 'rgba(255,255,255,.45)';
+          c.lineWidth = 1;
+          blkRoundRect(c, x + pad + 0.5, y + pad + 0.5, s - pad * 2 - 1, s - pad * 2 - 1, Math.max(2, s * 0.18));
+          c.stroke();
+          c.restore();
+        }
+        function blkSpawnParticles(rows) {
+          rows.forEach(function (r) {
+            for (var cix = 0; cix < BLK_COLS; cix++) {
+              var type = grid[r][cix];
+              for (var k = 0; k < 3; k++) {
+                particles.push({
+                  x: (cix + 0.5) * cell, y: (r + 0.5) * cell,
+                  vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 220 - 40,
+                  life: 1, color: BLK_COLORS[type][0], size: 2 + Math.random() * 3.5
+                });
+              }
+            }
+          });
+        }
+        function blkDraw(now) {
+          ctx.clearRect(0, 0, boardW, boardH);
+          var bg = ctx.createLinearGradient(0, 0, 0, boardH);
+          bg.addColorStop(0, '#0d1030'); bg.addColorStop(1, '#080a20');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, boardW, boardH);
+          // grid lines
+          ctx.strokeStyle = 'rgba(129,140,248,.13)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (var i = 1; i < BLK_COLS; i++) { ctx.moveTo(i * cell + .5, 0); ctx.lineTo(i * cell + .5, boardH); }
+          for (var j = 1; j < BLK_ROWS; j++) { ctx.moveTo(0, j * cell + .5); ctx.lineTo(boardW, j * cell + .5); }
+          ctx.stroke();
+
+          var flash = state === 'clearing' ? (Math.sin(now / 28) > 0 ? 1 : 0.25) : 1;
+          for (var r = 0; r < BLK_ROWS; r++) {
+            for (var c = 0; c < BLK_COLS; c++) {
+              var v = grid[r][c];
+              if (!v) continue;
+              if (clearRows.indexOf(r) >= 0) {
+                ctx.save();
+                ctx.globalAlpha = flash;
+                ctx.fillStyle = '#ffffff';
+                blkRoundRect(ctx, c * cell + 1, r * cell + 1, cell - 2, cell - 2, 4);
+                ctx.fill();
+                ctx.restore();
+              } else {
+                blkDrawBlock(ctx, c * cell, r * cell, cell, v, 1);
+              }
+            }
+          }
+
+          if (current && (state === 'playing' || state === 'paused')) {
+            // ghost
+            var gy = blkGhostY();
+            if (gy > current.y) {
+              blkPieceCells({ type: current.type, matrix: current.matrix, x: current.x, y: gy }).forEach(function (cc) {
+                if (cc[1] < 0) return;
+                ctx.save();
+                ctx.strokeStyle = BLK_COLORS[current.type][0];
+                ctx.globalAlpha = 0.55;
+                ctx.lineWidth = 1.6;
+                blkRoundRect(ctx, cc[0] * cell + 2.5, cc[1] * cell + 2.5, cell - 5, cell - 5, 4);
+                ctx.stroke();
+                ctx.globalAlpha = 0.10;
+                ctx.fillStyle = BLK_COLORS[current.type][0];
+                ctx.fill();
+                ctx.restore();
+              });
+            }
+            ctx.save();
+            ctx.shadowColor = BLK_COLORS[current.type][0];
+            ctx.shadowBlur = 12;
+            blkPieceCells(current).forEach(function (cc) {
+              if (cc[1] < 0) return;
+              blkDrawBlock(ctx, cc[0] * cell, cc[1] * cell, cell, current.type, 1);
+            });
+            ctx.restore();
+          }
+
+          particles.forEach(function (p) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          });
+          floaters.forEach(function (f) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.6));
+            ctx.font = '800 ' + (f.big ? Math.round(cell * 1.05) : Math.round(cell * 0.8)) + 'px "Noto Sans Myanmar", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(245,158,11,.9)'; ctx.shadowBlur = 14;
+            ctx.fillStyle = '#fde68a';
+            ctx.fillText(f.text, f.x, f.y);
+            ctx.restore();
+          });
+        }
+
+        /* ---------------- main blkLoop ---------------- */
+        var lastT = 0, blkRafId = null;
+        function blkLoop(t) {
+          blkRafId = null;
+          if (typeof currentScreen === 'undefined' || currentScreen !== 'blocks') return;
+          blkRafId = requestAnimationFrame(blkLoop);
+          var dt = Math.min(100, t - (lastT || t));
+          lastT = t;
+          if (state === 'playing' && current) {
+            var interval = softDrop ? Math.min(35, blkDropInterval()) : blkDropInterval();
+            dropAcc += dt;
+            while (dropAcc >= interval) {
+              dropAcc -= interval;
+              if (!blkStepDown(softDrop)) { dropAcc = 0; break; }
+              if (softDrop) blkSfx.soft();
+            }
+            if (blkGrounded()) {
+              lockTimer += dt;
+              if (lockTimer >= BLK_LOCK_DELAY) blkLockPiece();
+            } else {
+              lockTimer = 0;
+            }
+          } else if (state === 'clearing') {
+            clearTimer += dt;
+            if (clearTimer >= 170) blkFinishClear();
+          }
+          // fx update
+          var s = dt / 1000;
+          particles = particles.filter(function (p) {
+            p.x += p.vx * s; p.y += p.vy * s; p.vy += 620 * s; p.life -= s * 1.7;
+            return p.life > 0;
+          });
+          floaters = floaters.filter(function (f) {
+            f.y -= 34 * s; f.life -= s * 0.85;
+            return f.life > 0;
+          });
+          blkDraw(t);
+        }
+        function blkStartLoop() {
+          if (!blkRafId) { lastT = 0; blkRafId = requestAnimationFrame(blkLoop); }
+        }
+
+        /* ---------------- sizing ---------------- */
+        function blkResize() {
+          var availW = boardWrap.clientWidth, availH = boardWrap.clientHeight;
+          if (!availW || !availH) return;
+          var h = Math.min(availH, availW * 2);
+          var w = h / 2;
+          cell = w / BLK_COLS;
+          boardW = w; boardH = h;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          boardCanvas.style.width = w + 'px';
+          boardCanvas.style.height = h + 'px';
+          boardCanvas.width = Math.round(w * dpr);
+          boardCanvas.height = Math.round(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          blkUpdatePreviews();
+        }
+        window.addEventListener('resize', blkResize);
+        window.addEventListener('orientationchange', function () { setTimeout(blkResize, 60); });
+
+        /* ---------------- input: buttons below board ---------------- */
+        function blkBindButton(id, action, repeat) {
+          var el = document.getElementById(id);
+          var timer = null, interval = null, lastPointer = 0;
+          function blkClearTimers() {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (interval) { clearInterval(interval); interval = null; }
+            el.classList.remove('blk-pressed');
+          }
+          el.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            lastPointer = Date.now();
+            try { el.setPointerCapture(e.pointerId); } catch (err) {}
+            el.classList.add('blk-pressed');
+            blkAudio();
+            action(true);
+            if (repeat) {
+              timer = setTimeout(function () {
+                interval = setInterval(function () { action(false); }, 55);
+              }, 175);
+            }
+          });
+          ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
+            el.addEventListener(ev, function (e) {
+              blkClearTimers();
+              if (id === 'blkBtnDown') softDrop = false;
+            });
+          });
+          el.addEventListener('click', function (e) {
+            // keyboard / assistive activation only; pointer already handled it
+            if (Date.now() - lastPointer < 700) { e.preventDefault(); return; }
+            blkAudio(); action(true);
+            if (id === 'blkBtnDown') setTimeout(function () { softDrop = false; }, 120);
+          });
+          el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+          return el;
+        }
+        blkBindButton('btnLeft', function () { blkMove(-1); }, true);
+        blkBindButton('btnRight', function () { blkMove(1); }, true);
+        blkBindButton('btnRotate', function () { blkRotate(1); }, false);
+        blkBindButton('btnDown', function (first) {
+          if (state !== 'playing') return;
+          softDrop = true;
+          if (first && blkStepDown(true)) { dropAcc = 0; }
+        }, false);
+        blkBindButton('btnHard', function () { blkHardDrop(); }, false);
+        blkBindButton('btnHold', function () { blkHold(); }, false);
+        blkBindButton('btnPause', function () { blkTogglePause(); }, false);
+        blkBindButton('blkBtnRestart', function () { blkStartGame(); }, false);
+        document.getElementById('blkBackBtn').addEventListener('click', function () {
+          ensureAudio(); sfx('click'); buzz(10); showScreen('home');
+        });
+        document.getElementById('blkSoundBtn').addEventListener('click', function () {
+          soundOn = !soundOn; muted = !soundOn; updateSoundBtn(); savePrefs();
+          if (soundOn) { ensureAudio(); sfx('click'); }
+        });
+
+        ovBtn.addEventListener('click', function () {
+          blkAudio();
+          if (state === 'paused') blkTogglePause();
+          else blkStartGame();
+        });
+
+        /* ---------------- input: board gestures ---------------- */
+        var gesture = null;
+        boardCanvas.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          blkAudio();
+          try { boardCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+          gesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastX: e.clientX, lastY: e.clientY, t0: Date.now(), moved: false };
+        });
+        boardCanvas.addEventListener('pointermove', function (e) {
+          if (!gesture || e.pointerId !== gesture.id || state !== 'playing') return;
+          e.preventDefault();
+          var stepX = Math.max(18, cell * 0.85);
+          var stepY = Math.max(16, cell * 0.75);
+          var dx = e.clientX - gesture.lastX;
+          var dy = e.clientY - gesture.lastY;
+          while (dx >= stepX) { blkMove(1); gesture.lastX += stepX; dx -= stepX; gesture.moved = true; }
+          while (dx <= -stepX) { blkMove(-1); gesture.lastX -= stepX; dx += stepX; gesture.moved = true; }
+          while (dy >= stepY) {
+            if (blkStepDown(true)) { dropAcc = 0; blkSfx.soft(); }
+            gesture.lastY += stepY; dy -= stepY; gesture.moved = true;
+          }
+          if (Math.abs(e.clientX - gesture.x0) > 12 || Math.abs(e.clientY - gesture.y0) > 12) gesture.moved = true;
+        });
+        function blkEndGesture(e) {
+          if (!gesture || e.pointerId !== gesture.id) return;
+          var dt = Date.now() - gesture.t0;
+          var dist = Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0);
+          if (!gesture.moved && dt < 350 && dist < 14 && state === 'playing') blkRotate(1);
+          gesture = null;
+        }
+        boardCanvas.addEventListener('pointerup', blkEndGesture);
+        boardCanvas.addEventListener('pointercancel', function () { gesture = null; });
+        boardCanvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+        /* ---------------- input: keyboard ---------------- */
+        var keysDown = {};
+        document.addEventListener('keydown', function (e) {
+          if (typeof currentScreen === 'undefined' || currentScreen !== 'blocks') return;
+          var k = e.key;
+          if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].indexOf(k) >= 0) e.preventDefault();
+          if (e.repeat && k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'ArrowDown') return;
+          blkAudio();
+          if (k === 'ArrowLeft') blkMove(-1);
+          else if (k === 'ArrowRight') blkMove(1);
+          else if (k === 'ArrowUp' || k === 'x' || k === 'X') blkRotate(1);
+          else if (k === 'z' || k === 'Z') blkRotate(-1);
+          else if (k === 'ArrowDown') { softDrop = true; if (!keysDown[k] && state === 'playing' && blkStepDown(true)) dropAcc = 0; }
+          else if (k === ' ') { if (state === 'playing') blkHardDrop(); else if (state !== 'paused') blkStartGame(); }
+          else if (k === 'c' || k === 'C') blkHold();
+          else if (k === 'p' || k === 'P' || k === 'Escape') blkTogglePause();
+          else if (k === 'Enter') { if (state === 'paused') blkTogglePause(); else if (state !== 'playing') blkStartGame(); }
+          keysDown[k] = true;
+        });
+        document.addEventListener('keyup', function (e) {
+          keysDown[e.key] = false;
+          if (e.key === 'ArrowDown') softDrop = false;
+        });
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden && state === 'playing' && typeof currentScreen !== 'undefined' && currentScreen === 'blocks') blkTogglePause();
+        });
+
+        /* ---------------- boot ---------------- */
+        blkUpdateHud();
+        blkFillQueue();
+        blkUpdatePreviews();
+
+        // small handle for verification / debugging
+        window.__cgmBlocks = {
+          open: function () {
+            muted = (typeof soundOn !== 'undefined') ? !soundOn : muted;
+            requestAnimationFrame(function () { blkResize(); blkStartLoop(); });
+          },
+          leave: function () {
+            softDrop = false;
+            if (state === 'playing' || state === 'clearing') blkTogglePause();
+          },
+          setMuted: function (m) { muted = !!m; },
+          start: blkStartGame,
+          move: blkMove, rotate: blkRotate, hardDrop: blkHardDrop, hold: blkHold,
+          pause: blkTogglePause,
+          state: function () {
+            return {
+              state: state, score: score, lines: lines, level: level, best: best,
+              hold: holdType, canHold: canHold,
+              current: current ? { type: current.type, x: current.x, y: current.y } : null,
+              next: queue[0] || null,
+              filled: grid.reduce(function (n, row) { return n + row.filter(Boolean).length; }, 0)
+            };
+          }
+        };
+      })();
+
       /* ---------------- CGM Games home: categories + game catalog ----------------
          To add a future game: add one entry to GAMES (with its category ids
          and card art) and wire its open() to that game's screen. Categories
@@ -6259,6 +7199,32 @@
             '<text x="134" y="118" text-anchor="middle" font-family="Arial Black, Arial" font-size="17" font-weight="900" fill="#111827">2048</text>' +
             "</svg>",
           open: function () { showScreen("g2048"); }
+        },
+        {
+          id: "blocks",
+          title: "CGM Blocks",
+          categories: ["puzzle", "classic"],
+          desc: "အတုံးတွေ ကျလာမယ် — လိုင်းပြည့်အောင် စီပြီး အမှတ်ယူ",
+          artBg: "radial-gradient(120% 130% at 50% 0%, #1e1b4b 0%, #070714 72%)",
+          art:
+            '<svg viewBox="0 0 200 150" role="img" aria-label="CGM Blocks">' +
+            '<rect x="34" y="18" width="26" height="26" rx="5" fill="#22d3ee"/>' +
+            '<rect x="62" y="18" width="26" height="26" rx="5" fill="#22d3ee"/>' +
+            '<rect x="90" y="18" width="26" height="26" rx="5" fill="#22d3ee"/>' +
+            '<rect x="118" y="18" width="26" height="26" rx="5" fill="#22d3ee"/>' +
+            '<rect x="62" y="46" width="26" height="26" rx="5" fill="#c084fc"/>' +
+            '<rect x="34" y="74" width="26" height="26" rx="5" fill="#c084fc"/>' +
+            '<rect x="62" y="74" width="26" height="26" rx="5" fill="#c084fc"/>' +
+            '<rect x="90" y="74" width="26" height="26" rx="5" fill="#c084fc"/>' +
+            '<rect x="118" y="74" width="26" height="26" rx="5" fill="#facc15"/>' +
+            '<rect x="146" y="74" width="26" height="26" rx="5" fill="#facc15"/>' +
+            '<rect x="118" y="102" width="26" height="26" rx="5" fill="#facc15"/>' +
+            '<rect x="146" y="102" width="26" height="26" rx="5" fill="#facc15"/>' +
+            '<rect x="34" y="102" width="26" height="26" rx="5" fill="#4ade80"/>' +
+            '<rect x="62" y="102" width="26" height="26" rx="5" fill="#fb7185"/>' +
+            '<rect x="90" y="102" width="26" height="26" rx="5" fill="#fb923c"/>' +
+            "</svg>",
+          open: function () { showScreen("blocks"); }
         }
       ];
 
@@ -6315,6 +7281,7 @@
           var meta = game.categories.map(categoryLabel).join(" · ");
           if (game.id === "snake" && best > 0) meta = "အကောင်းဆုံး " + best;
           if (game.id === "g2048" && g2048Best > 0) meta = "အကောင်းဆုံး " + g2048Best;
+          if (game.id === "blocks" && window.__cgmBlocks && window.__cgmBlocks.state().best > 0) meta = "အကောင်းဆုံး " + window.__cgmBlocks.state().best;
           if (game.id === "racing") meta = "Map " + raceUnlocked + "/" + MAPS.length + " ပွင့်ပြီး · ၁၀ စီး ပြိုင်";
           card.innerHTML =
             '<div class="card-art" style="background:' + game.artBg + '">' + game.art + "</div>" +
@@ -6349,7 +7316,9 @@
         document.getElementById("gameScreen").classList.toggle("active", name === "game");
         document.getElementById("raceScreen").classList.toggle("active", name === "race");
         document.getElementById("g2048Screen").classList.toggle("active", name === "g2048");
+        document.getElementById("blkScreen").classList.toggle("active", name === "blocks");
         if (name === "home") {
+          if (window.__cgmBlocks) window.__cgmBlocks.leave();
           if (started && !over && !paused) setPaused(true, true);
           if (rState === "playing" || rState === "countdown") raceSetPaused(true, true);
           renderHome(); // refresh best scores on the cards
@@ -6357,6 +7326,8 @@
         } else if (name === "game") {
           lastTs = 0;
           if (over) reset();
+        } else if (name === "blocks") {
+          if (window.__cgmBlocks) window.__cgmBlocks.open();
         } else if (name === "g2048") {
           g2048Render();
         } else if (name === "race") {
@@ -6416,7 +7387,7 @@
       }
       function updateFsButtons() {
         var on = isFullscreen();
-        ["homeFsBtn", "snakeFsBtn", "raceFsBtn", "g2048FsBtn"].forEach(function (id) {
+        ["homeFsBtn", "snakeFsBtn", "raceFsBtn", "g2048FsBtn", "blkFsBtn"].forEach(function (id) {
           var btn = document.getElementById(id);
           if (btn) btn.setAttribute("aria-pressed", on ? "true" : "false");
         });
@@ -6425,6 +7396,7 @@
         if (currentScreen === "game") setStatus(msg, null, 3000);
         else if (currentScreen === "race") setRaceStatus(msg);
       else if (currentScreen === "g2048") document.getElementById("g2048Status").textContent = msg;
+      else if (currentScreen === "blocks") document.getElementById("blkHint").textContent = msg;
         else document.getElementById("fsMsg").textContent = msg;
       }
       function toggleFullscreen() {
@@ -6460,7 +7432,7 @@
           showFsMessage("အပြည့်မြင် မရပါ — ဒီ browser က ခွင့်မပြုပါ");
         }
       }
-      ["homeFsBtn", "snakeFsBtn", "raceFsBtn", "g2048FsBtn"].forEach(function (id) {
+      ["homeFsBtn", "snakeFsBtn", "raceFsBtn", "g2048FsBtn", "blkFsBtn"].forEach(function (id) {
         document.getElementById(id).addEventListener("click", toggleFullscreen);
       });
       document.addEventListener("fullscreenchange", updateFsButtons);
