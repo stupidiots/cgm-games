@@ -7793,17 +7793,17 @@
           el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
           return el;
         }
-        blkBindButton('btnLeft', function () { blkMove(-1); }, true);
-        blkBindButton('btnRight', function () { blkMove(1); }, true);
-        blkBindButton('btnRotate', function () { blkRotate(1); }, false);
-        blkBindButton('btnDown', function (first) {
+        blkBindButton('blkBtnLeft', function () { blkMove(-1); }, true);
+        blkBindButton('blkBtnRight', function () { blkMove(1); }, true);
+        blkBindButton('blkBtnRotate', function () { blkRotate(1); }, false);
+        blkBindButton('blkBtnDown', function (first) {
           if (state !== 'playing') return;
           softDrop = true;
           if (first && blkStepDown(true)) { dropAcc = 0; }
         }, false);
-        blkBindButton('btnHard', function () { blkHardDrop(); }, false);
-        blkBindButton('btnHold', function () { blkHold(); }, false);
-        blkBindButton('btnPause', function () { blkTogglePause(); }, false);
+        blkBindButton('blkBtnHard', function () { blkHardDrop(); }, false);
+        blkBindButton('blkBtnHold', function () { blkHold(); }, false);
+        blkBindButton('blkBtnPause', function () { blkTogglePause(); }, false);
         blkBindButton('blkBtnRestart', function () { blkStartGame(); }, false);
         document.getElementById('blkBackBtn').addEventListener('click', function () {
           ensureAudio(); sfx('click'); buzz(10); showScreen('home');
@@ -11265,12 +11265,12 @@
          so they never cover the playfield or controls. Loads are
          queued one at a time (atOptions is a shared global). */
       var CGM_ADS = {
-        banner320: { key: "aa2fbc8a0cf777946080f74ae2400b67", width: 320, height: 50,
-                     invoke: "https://bellnewyork.org/22/aa2fbc8a0cf777946080f74ae2400b67" },
-        banner300: { key: "fe9c92906fc61772bfb35022df3a7644", width: 300, height: 250,
-                     invoke: "https://bellnewyork.org/22/fe9c92906fc61772bfb35022df3a7644" },
-        native:    { key: "d4f255710eedd6d4ac707c4c5fe2240d",
-                     invoke: "https://bellnewyork.org/21/d4f255710eedd6d4ac707c4c5fe2240d" }
+        banner320: { key: "02c047b7fdbbb539ab68ec69dd0791df", width: 320, height: 50,
+                     invoke: "https://bauval.org/22/02c047b7fdbbb539ab68ec69dd0791df" },
+        banner300: { key: "f9a1915f28e7e4ea7dc1a0e0a2bb4b64", width: 300, height: 250,
+                     invoke: "https://bauval.org/22/f9a1915f28e7e4ea7dc1a0e0a2bb4b64" },
+        native:    { key: "a64203b26b4b226c750f52e04a41ba4a",
+                     invoke: "https://bauval.org/21/a64203b26b4b226c750f52e04a41ba4a" }
       };
       var adQueue = [], adLoading = false;
       function loadAdSlot(el) {
